@@ -57,6 +57,10 @@ CHUNK_SIZE="${CHUNK_SIZE:-64}"
 L1_SIZE_GB="${L1_SIZE_GB:-1}"
 LMCACHE_PORT="${LMCACHE_PORT:-5555}"
 LMCACHE_API_PORT="${LMCACHE_API_PORT:-8080}"
+# The attention backend the lmcache stage names; see the comment where
+# it is passed. "auto" restores vLLM's own choice, which on ROCm with
+# a KV connector is AITER's and cannot run a head-size-48 model.
+ATTN_BACKEND="${ATTN_BACKEND:-TRITON_ATTN}"
 # Words, not tokens, and deliberately more than CHUNK_SIZE tokens'
 # worth: a prefix shorter than one chunk is never stored, and the
 # stage would then fail against a working cache.
@@ -570,7 +574,32 @@ stage_lmcache() {
     # before it serves anything. False makes the connector answer
     # LEGACY_IPC instead, which is also why HSA_ENABLE_IPC_MODE_LEGACY
     # is set. The whole reasoning is in serving/docker-compose.yml.
+    # --attention-backend, because a KV connector changes which one
+    # vLLM picks and the one it falls to cannot run this model.
+    # get_attn_backend_list_for_device in vllm/platforms/rocm.py:
+    #
+    #     if not use_kv_connector:
+    #         backends.append(AttentionBackendEnum.ROCM_ATTN)
+    #     if is_aiter_found_and_supported():
+    #         backends.append(AttentionBackendEnum.ROCM_AITER_UNIFIED_ATTN)
+    #
+    # so a connector drops ROCM_ATTN -- which the vllm stage uses and
+    # which serves this model -- and selection falls to AITER's. Its
+    # gfx1250 prefill kernel is a gluon kernel that does
+    # gl.arange(0, HEAD_SIZE_Q), and tinyllama-15M's head size is 48:
+    #
+    #     aiter/ops/triton/attention/unified_attention.py, in
+    #     _unified_attention_kernel_2d_gfx1250
+    #     triton.compiler.errors.CompilationError: at 172:13
+    #     Shape element 0 must be a power of 2
+    #
+    # The engine dies on the first request and every later one answers
+    # 500, including /reset_prefix_cache. VLLM_ROCM_USE_AITER_MHA=0
+    # does not help: it gates ROCM_AITER_FA, a different entry in that
+    # list. Naming TRITON_ATTN keeps the stage on the backend the vllm
+    # stage already proves, so the two differ only by the connector.
     if HSA_ENABLE_IPC_MODE_LEGACY=1 serve_up "${OUT}/vllm-lmcache.log" \
+            --attention-backend "${ATTN_BACKEND}" \
             --disable-hybrid-kv-cache-manager \
             --kv-transfer-config \
             "{\"kv_connector\":\"LMCacheMPConnector\",\"kv_role\":\"kv_both\",\"kv_connector_extra_config\":{\"lmcache.mp.host\":\"tcp://127.0.0.1\",\"lmcache.mp.port\":${LMCACHE_PORT},\"lmcache.mp.use_vmm_api\":false}}"
