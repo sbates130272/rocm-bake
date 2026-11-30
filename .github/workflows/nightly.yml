@@ -379,26 +379,65 @@ jobs:
             git push origin HEAD:gh-pages
           fi
 
+      # THIS STEP MUST NOT FAIL THE RUN. It posts a comment; the
+      # artifacts are published, the wheels are pushed and the site is
+      # committed by the time it runs. Everything it can fail at is
+      # cosmetic, and three times it has failed anyway and painted a
+      # complete build red:
+      #
+      #   2026-11-25  HTTP 503 from `gh label create`
+      #   2026-11-26  a KeyError in nightlysite.py (a real bug, #72)
+      #   2026-11-29  HTTP 504 from the GraphQL API, posting the comment
+      #
+      # The second of those was worth failing on and is fixed. The
+      # other two were GitHub being briefly unavailable, and cost more
+      # than the comment was worth: a red run is read as a broken
+      # build, and `Has main moved?` compares against the last run
+      # that SUCCEEDED, so a 504 here makes the next night forget that
+      # this one built at all.
+      #
+      # So: retry, because these are transient, and then give up
+      # loudly rather than fatally. A warning annotation is visible on
+      # the run without changing its conclusion. The job's real work
+      # is the two steps above this one.
       - name: File or update the nightly issue
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh label create nightly --force \
-            --color 1d76db --description "Scheduled cold/warm build report"
-          gh label create automated --force \
-            --color ededed --description "Filed by a workflow, not a human"
-          body=$(cat /tmp/summary.md)
-          existing=$(gh issue list --label nightly --state open \
-            --json number --jq '.[0].number // empty')
-          if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body "$body"
-            echo "::notice::commented on issue #$existing"
-          else
-            gh issue create \
-              --title "[nightly] cold and warm build report" \
-              --label nightly --label automated \
-              --body "$body"
-          fi
+          # Not `set -e`: this step decides for itself what is fatal,
+          # and the answer is nothing.
+          post() {
+            gh label create nightly --force \
+              --color 1d76db --description "Scheduled cold/warm build report" || return 1
+            gh label create automated --force \
+              --color ededed --description "Filed by a workflow, not a human" || return 1
+            local body existing
+            body="$(cat /tmp/summary.md)" || return 1
+            existing="$(gh issue list --label nightly --state open \
+              --json number --jq '.[0].number // empty')" || return 1
+            if [ -n "${existing}" ]; then
+              gh issue comment "${existing}" --body "${body}" || return 1
+              echo "::notice::commented on issue #${existing}"
+            else
+              gh issue create \
+                --title "[nightly] cold and warm build report" \
+                --label nightly --label automated \
+                --body "${body}" || return 1
+            fi
+            return 0
+          }
+
+          for attempt in 1 2 3; do
+            if post; then
+              exit 0
+            fi
+            [ "${attempt}" -lt 3 ] && sleep $((attempt * 20))
+          done
+
+          echo "::warning title=Nightly report not filed::Could not post the" \
+               "summary to the nightly issue after 3 attempts. The build," \
+               "the wheels and the gh-pages data are unaffected — this step" \
+               "only comments. See the log above for the gh error."
 
   # The weekly's second half: put what was just built where people
   # install it from.
