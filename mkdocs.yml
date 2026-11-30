@@ -75,6 +75,7 @@ extra_javascript:
   - https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js
   - javascripts/bench.js
   - javascripts/images.js
+  - javascripts/wheels.js
 
 extra_css:
   - stylesheets/extra.css
@@ -85,12 +86,17 @@ plugins:
 nav:
   - Home: index.md
   - Quick Start: quickstart.md
-  - Install The Wheels: wheels.md
+  - Install Wheels: wheels.md
   - Live Reports:
       - reports.md
       - Wheel Indexes ↗: https://sbates130272.github.io/rocm-bake/data/wheels/
       - Fleet Runs (SNOC) ↗: https://sbates130272.github.io/rocm-bake/data/perf/
       - Nightly Builds (AWS) ↗: https://sbates130272.github.io/rocm-bake/data/nightly/
+  - Performance:
+      - performance/index.md
+      - Methodology: performance/methodology.md
+      - Instrumented Fleet Runs: performance/perf-runs.md
+      - Telemetry: performance/telemetry.md
   - Architecture:
       - architecture/index.md
       - The Fleet: architecture/fleet.md
@@ -101,13 +107,8 @@ nav:
       - Serving Stack: architecture/serving.md
       - ATOM and vLLM Skew: architecture/atom-vllm-skew.md
       - MORI and UMBP: architecture/mori.md
-      - Emulated Serving (No GPU): architecture/emulation.md
-      - CPU Serving (No GPU, Real Tokens): architecture/cpu.md
-  - Performance:
-      - performance/index.md
-      - Methodology: performance/methodology.md
-      - Instrumented Fleet Runs: performance/perf-runs.md
-      - Telemetry: performance/telemetry.md
+      - Emulated Serving: architecture/emulation.md
+      - CPU Serving: architecture/cpu.md
   - Reference:
       - reference/make-targets.md
       - Bake Variables: reference/bake-variables.md

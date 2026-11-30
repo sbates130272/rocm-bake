@@ -1,4 +1,4 @@
-# Installing The Wheels
+# Install Wheels
 
 Every architecture this repo builds has a public pip index. The wheels
 themselves are GitHub release assets; the index pages point at them,
@@ -9,6 +9,10 @@ with a `#sha256=` on every link so pip verifies what it downloads.
 [wheels]: https://sbates130272.github.io/rocm-bake/data/wheels/
 [perf]: https://sbates130272.github.io/rocm-bake/data/perf/
 
+<div id="wheel-picker" class="wheel-picker" hidden></div>
+
+<div id="wheel-picker-command" markdown>
+
 ```bash
 pip install \
   --index-url https://sbates130272.github.io/rocm-bake/data/wheels/gfx950/ \
@@ -16,9 +20,24 @@ pip install \
   "rocm-torch[device-gfx950]"
 ```
 
-Substitute `gfx1201`, `gfx1151` or `gfx1250` for another card. That
-installs the newest build on the newest ROCm, which is what most people
-want.
+</div>
+
+<p id="wheel-picker-needs" class="wheel-picker__needs"></p>
+
+<div id="wheel-picker-versions" class="wheel-picker__versions"></div>
+
+Left alone, that is the newest build on the newest ROCm, which is what
+most people want. Without the selector, substitute `gfx1201`, `gfx1151`
+or `gfx1250` for another card.
+
+!!! warning "uv reads the two index flags the other way round"
+    Given the pip command, uv looks on PyPI first, finds a same-named
+    project there and reports the set unsatisfiable. Use
+    `--default-index https://pypi.org/simple --index <this index>`,
+    which is what the selector's *uv pip* choice writes. A
+    `pyproject.toml` also needs `tool.uv.environments` limited to
+    Linux x86-64, or the lock fails for platforms these wheels do not
+    exist for.
 
 ## Choosing A ROCm Version, Or A Build
 
@@ -77,18 +96,19 @@ A week in which nothing changed publishes nothing. The build number is
 the date a set of wheels first differed from the one before it, not
 the date of a run.
 
-!!! note "No GPU? There is an `emu` index"
-    One index is not a card: `emu` carries a vLLM built with no device
-    backend at all, plus the emulator that makes it still serve. It
-    installs anywhere and runs nothing on a GPU — see
+!!! note "No GPU? There are `emu` indexes"
+    Some indexes are not a card: `emu-gfx1151` and `emu-gfx1250` carry
+    a vLLM built with no device backend at all, plus the emulator that
+    makes it still serve and the latency profile captured from that
+    card. They install anywhere and run nothing on a GPU — see
     [Emulated serving](architecture/emulation.md).
 
-    It is kept out of the per-card indexes on purpose. Two builds of
+    They are kept out of the per-card indexes on purpose. Two builds of
     `vllm` in one index would let pip hand the emulator to someone who
     asked for `device-gfx950`.
 
-    That index carries no torch and pins none, so installing from it is
-    two steps — see
+    Those indexes carry no torch and pin none, so installing from one
+    is two steps — see
     [Emulated serving](architecture/emulation.md#installing-from-it-needs-a-torch).
 
 !!! note "No GPU, real inference: the `cpu` index"
@@ -116,14 +136,24 @@ one architecture's index at the exact version built against that ROCm
 and that torch:
 
 ```
-torch==2.15.0a0+git31a77fc.rocm10.1.0; extra == "device-gfx950"
-atom==0.1.9+rocm10.1.0;                extra == "device-gfx950"
+torch==2.15.0a0+git31a77fc.rocm10.2.0; extra == "device-gfx950"
+vllm==0.34.0+rocm102;                  extra == "device-gfx950"
 ...
 ```
 
 Installing it is how you get a set that was built together rather than
 a set pip assembled. The exact pins are also the defence against
 name collisions — see below.
+
+One published wheel is not in the set. `atom` is in every per-card
+index and is left out of the pins, because installing it alongside
+vLLM changes how vLLM starts — see
+[ATOM and vLLM skew](architecture/atom-vllm-skew.md). Install it by
+name from the same index if you want it.
+
+The pins sit behind the extra, so the extra is not optional: a bare
+`rocm-torch`, or one with another card's extra, installs the
+metapackage and nothing else, and exits 0.
 
 Its own version looks like `10.2.0.20261127+gfx950.424e84fe`: the ROCm
 version, the build number, the architecture, and a digest of the pin
@@ -139,26 +169,28 @@ which is why `==10.2.0.20261127` is enough to name a build.
 
 ## Reading A Version
 
-A version string says which ROCm the wheel was built against.
+A version string says which ROCm the wheel was built against. These
+are the ROCm 10.2 build of 2026-11-29; the [index page][wheels] lists
+whatever is current, for every ROCm version.
 
 | wheel | version | platform tag |
 | --- | --- | --- |
-| `torch` | `2.15.0a0+git31a77fc.rocm10.1.0` | `linux_x86_64` |
-| `triton` | `3.9.0+gitaad2a60d.rocm10.1.0` | `linux_x86_64` |
-| `amd_aiter` | `0.1.29.dev0+g…d20261109.rocm10.1.0` | `linux_x86_64` |
-| `cupy` | `14.2.0+rocm10.1.0` | `manylinux_2_39` |
-| `lmcache` | `0.5.6+rocm10.1.0` | `manylinux_2_39` |
-| `atom` | `0.1.9+rocm10.1.0` | `manylinux_2_38` |
-| `torchvision` | `0.29.2+rocm10.1.0` | `manylinux_2_39` |
-| `amd_mori` | `1.2.3.post1+rocm10.2.0` | `manylinux_2_39` |
-| `nixl` | `1.5.2+rocm10.1.0` | `py3-none-any` |
-| `nixl_rocm` | `1.5.2+rocm10.1.0` | `manylinux_2_39` |
-| `vllm` | `0.33.0+rocm101` | `linux_x86_64` |
+| `torch` | `2.15.0a0+git31a77fc.rocm10.2.0` | `linux_x86_64` |
+| `triton` | `3.9.0+gitaad2a60d.rocm10.2.0` | `linux_x86_64` |
+| `amd_aiter` | `0.1.30+rocm10.2.0` | `linux_x86_64` |
+| `cupy` | `14.2.0+rocm10.2.0` | `manylinux_2_39` |
+| `lmcache` | `0.5.8+rocm10.2.0` | `manylinux_2_39` |
+| `atom` | `0.1.10+rocm10.2.0` | `manylinux_2_38` |
+| `torchvision` | `0.29.2+rocm10.2.0` | `manylinux_2_39` |
+| `amd_mori` | `1.2.5+rocm10.2.0` | `manylinux_2_39` |
+| `nixl` | `1.5.2+rocm10.2.0` | `py3-none-any` |
+| `nixl_rocm` | `1.5.2+rocm10.2.0` | `manylinux_2_39` |
+| `vllm` | `0.34.0+rocm102` | `linux_x86_64` |
 | `triton_kernels` | `1.0.0` | `py3-none-any` |
 
 Where a wheel already carried a git hash, the ROCm marker is appended
 to it rather than replacing it, so the commit stays visible. `vllm`
-carries upstream's own `+rocm101`. `triton_kernels` is pure Python with
+carries upstream's own `+rocm102`. `triton_kernels` is pure Python with
 no ROCm code to qualify.
 
 !!! danger "Nothing in a filename says which GPU"
@@ -223,9 +255,9 @@ index installed CUDA backends. The same shape applies to `atom`, which
 is Nucleic's Atom framework on PyPI at a much higher version, and to
 `torch`, where PyPI's final `2.15.0` outranks our `2.15.0a0` alpha.
 
-The local version segment is what resolves all of them. `+rocm10.1.0`
+The local version segment is what resolves all of them. `+rocm10.2.0`
 cannot be matched by an upstream release, so a metapackage pin of
-`nixl==1.5.2+rocm10.1.0` is unsatisfiable by NVIDIA's `1.5.2` and ours
+`nixl==1.5.2+rocm10.2.0` is unsatisfiable by NVIDIA's `1.5.2` and ours
 is the only candidate. This is why **installing the metapackage, rather
 than the individual wheels, is the supported path** — the exact pins
 are the mechanism.
@@ -261,8 +293,9 @@ starts the day somebody else publishes a colliding name.
 
 ## Python Version
 
-The wheels are `cp314`. Ubuntu 26.04 is the only base AMD publishes
-ROCm 10.1 for and it ships no other Python, so there is no other build.
+The wheels are `cp314`. Ubuntu 26.04 is the base these are built on —
+the only one AMD publishes ROCm 10.1 for — and it ships no other
+Python, so there is no other build.
 
 Nothing in the set caps below 3.14, so the full install needs no
 special flags. `make wheel-index` measures each wheel's
