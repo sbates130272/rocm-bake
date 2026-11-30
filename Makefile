@@ -418,9 +418,13 @@ image-sizes: ## Published image sizes, split into shared and own layers
 # What the documentation site plots. Under dist/ for the same reason
 # BENCH_JSON is: generated, gitignored, and published to gh-pages
 # rather than committed to main.
-IMAGE_JSON ?= dist/images/images.json
+#
+# One file per architecture. A single images.json was overwritten by
+# each run, so publishing every architecture in turn left the last one
+# on the page.
+IMAGE_JSON ?= dist/images/$(IMAGE_ARCH).json
 
-image-data: ## Aggregate published image sizes into dist/images/images.json
+image-data: ## Aggregate published image sizes into dist/images/<arch>.json
 	@python3 .builders/imagesizes.py "$(REGISTRY)" "$(REGISTRY_NAME)" \
 		--images $(IMAGE_REPOS) --wheels $(WHEEL_REPOS) \
 		--caches $(CACHE_REPOS) --arch "$(IMAGE_ARCH)" --json $(IMAGE_JSON)
@@ -429,23 +433,33 @@ image-data: ## Aggregate published image sizes into dist/images/images.json
 # this fleet, the docs workflow preserves data/ when it deploys, and the
 # numbers are public the moment they land, so pushing needs PUSH=1.
 #
-# The file is read before it is overwritten, not clobbered: images.json
-# carries its own history array, and the copy on gh-pages is the only
-# place the older points exist.
-image-publish: ## Publish image sizes onto gh-pages (PUSH=1 to push)
+# The file is read before it is overwritten, not clobbered: each
+# architecture's file carries its own history array, and the copy on
+# gh-pages is the only place the older points exist.
+#
+# data/images/index.json is rebuilt from the files that are there, so
+# the page's selector lists what has actually been published. The old
+# single data/images.json is left where it is: the page reads it only
+# when there is no index, and deleting published data is not this
+# target's call.
+#
+# Every architecture at once is `make arches-image-publish`.
+image-publish: ## Publish one arch's image sizes onto gh-pages (IMAGE_ARCH=, PUSH=1 to push)
 	@dir=$$(.builders/ghpages.sh $(GH_PAGES_DIR) $(GH_PAGES_BRANCH)); \
+	pub="$$dir/data/images/$(IMAGE_ARCH).json"; \
 	mkdir -p $(dir $(IMAGE_JSON)); \
-	if [ -f "$$dir/data/images.json" ] && [ ! -f $(IMAGE_JSON) ]; then \
-		cp "$$dir/data/images.json" $(IMAGE_JSON); \
+	if [ -f "$$pub" ] && [ ! -f $(IMAGE_JSON) ]; then \
+		cp "$$pub" $(IMAGE_JSON); \
 	fi; \
 	$(MAKE) --no-print-directory image-data; \
-	mkdir -p "$$dir/data"; \
-	cp $(IMAGE_JSON) "$$dir/data/images.json"; \
+	mkdir -p "$$dir/data/images"; \
+	cp $(IMAGE_JSON) "$$pub"; \
+	python3 .builders/imagesizes.py --index "$$dir/data/images"; \
 	git -C "$$dir" add data; \
 	git -C "$$dir" diff --cached --quiet \
 		&& echo "no change to publish" \
 		|| git -C "$$dir" commit -s \
-			-m "data: refresh published image sizes"; \
+			-m "data: refresh published image sizes for $(IMAGE_ARCH)"; \
 	if [ "$(PUSH)" = 1 ]; then \
 		git -C "$$dir" push origin HEAD:$(GH_PAGES_BRANCH); \
 	else \
