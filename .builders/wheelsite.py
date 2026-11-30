@@ -62,10 +62,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wheelindex  # noqa: E402
 
-# Only the projects worth naming on a landing page. The index itself
-# lists everything; repeating 12 rows per arch here would bury the one
-# thing a reader wants, which is the install command.
-HIGHLIGHT = ("torch", "triton", "vllm")
+# The landing page used to name three projects, torch, triton and vllm,
+# as columns of the index table, on the reasoning that twelve rows per
+# arch would bury the install command. That hid nine of the published
+# wheels from the only page a person reads, and the reasoning was wrong
+# about the size: within a ROCm version every card pins the same
+# versions, so the full list is one column per ROCm, not one table per
+# arch. See version_columns.
 
 # wheels-<rocm>-<arch>[-<build>]. The arch may itself carry a hyphen
 # (emu-gfx1151), which is why the build is anchored to the end and to
@@ -314,8 +317,14 @@ def write_tree(root: Path, builds: list[dict]) -> list[dict]:
             arch=arch, rocm=newest["rocm"].split("-")[0],
             path=f"{rdir}/{arch}/", alias=f"{arch}/" if is_latest else None,
             latest=is_latest, builds=[m.get("build") for m in members],
+            # Parallel to builds. A pin has to name the version a build
+            # actually published, and it cannot be derived from the
+            # build number: the first builds carry none in theirs.
+            metapackages=[m.get("metapackage") for m in members],
+            python=newest.get("python"),
             metapackage=newest.get("metapackage"),
-            versions={p: versions.get(p) for p in HIGHLIGHT},
+            versions={p: v for p, v in versions.items()
+                      if p != wheelindex.METAPACKAGE},
             verdicts=newest.get("verdicts") or []))
     return rows
 
@@ -334,14 +343,76 @@ def tag_summary(found: list[dict]) -> str:
     return " · ".join(f"{counts[k]} {k}" for k in order if k in counts)
 
 
+def version_columns(rows: list[dict]) -> list[dict]:
+    """One column per distinct set of versions within a ROCm version.
+
+    Indexes are merged when their newest builds carry exactly the same
+    versions, which is the normal state: four cards on one ROCm are one
+    column. It is measured rather than assumed, so a card whose publish
+    failed or has not landed yet, and the emulator lane, which carries
+    a different vllm and no torch, each get a column of their own
+    instead of being reported under versions they do not have.
+    """
+    cols: list[dict] = []
+    for r in rows:
+        rdir = r["path"].split("/")[0]
+        for c in cols:
+            if c["rdir"] == rdir and c["versions"] == r["versions"]:
+                c["arches"].append(r["arch"])
+                break
+        else:
+            cols.append(dict(rdir=rdir, rocm=r["rocm"], arches=[r["arch"]],
+                             versions=r["versions"]))
+    # Cards before the lanes that are not one. Rows arrive newest ROCm
+    # first, and the emulator on an older ROCm would otherwise sit
+    # between two columns of real wheels.
+    cols.sort(key=lambda c: not c["arches"][0].startswith("gfx"))
+    return cols
+
+
+def render_versions(rows: list[dict]) -> str:
+    """Every published project against every ROCm version, as a table."""
+    cols = version_columns(rows)
+    if not cols:
+        return ""
+    projects = sorted({p for c in cols for p in c["versions"]})
+    head = "".join(
+        f"<th>ROCm {html.escape(c['rocm'])}<br>"
+        f"<span class=\"note\">{html.escape(' · '.join(c['arches']))}"
+        "</span></th>" for c in cols)
+    body = []
+    unpinned = False
+    for p in projects:
+        mark = ""
+        if p in wheelindex.EXCLUDED_FROM_EXTRA:
+            mark, unpinned = " <sup>†</sup>", True
+        cells = "".join(
+            f"<td><code>{html.escape(c['versions'].get(p) or '—')}</code></td>"
+            for c in cols)
+        body.append(f"<tr><td><code>{html.escape(p)}</code>{mark}</td>"
+                    f"{cells}</tr>")
+    note = (
+        '<p class="note"><sup>†</sup> Published, but not installed by '
+        "<code>rocm-torch</code>: it changes how vLLM starts. Install it "
+        "by name from the same index if you want it.</p>"
+        if unpinned else "")
+    return (
+        "<h2>What each index holds</h2>\n"
+        "<p>Every wheel published, at the version in the newest build. "
+        "Cards on the same ROCm carry the same versions and share a "
+        "column; <code>rocm-torch</code> installs all of them together."
+        "</p>\n"
+        '<div class="scroll"><table>\n'
+        f"<thead><tr><th>project</th>{head}</tr></thead>\n"
+        f"<tbody>\n{chr(10).join(body)}\n</tbody>\n</table></div>\n"
+        f"{note}")
+
+
 def render(rows: list[dict], repo: str) -> str:
     site = f"https://{repo.split('/')[0]}.github.io/{repo.split('/')[1]}"
 
     body = []
     for r in rows:
-        cells = "".join(
-            f"<td><code>{html.escape(r['versions'].get(p) or '—')}</code></td>"
-            for p in HIGHLIGHT)
         also = (f' <span class="note">also <a href="{html.escape(r["alias"])}">'
                 f'<code>{html.escape(r["alias"])}</code></a></span>'
                 if r["alias"] else "")
@@ -349,12 +420,10 @@ def render(rows: list[dict], repo: str) -> str:
             f"<tr><td><code>{html.escape(r['rocm'])}</code></td>"
             f'<td><a href="{html.escape(r["path"])}">'
             f"<code>{html.escape(r['path'])}</code></a>{also}</td>"
-            f"{cells}"
             f"<td><code>{html.escape(r['metapackage'] or '—')}</code></td>"
             f"<td>{len(r['builds'])}</td>"
             f"<td>{html.escape(tag_summary(r['verdicts']))}</td></tr>")
 
-    head = "".join(f"<th><code>{p}</code></th>" for p in HIGHLIGHT)
     # The arch the landing page's headline `pip install` names. A gfx
     # index on the newest ROCm, not simply the first row: the emulator
     # lane publishes under pseudo-arches named emu-<gfx> (docs/
@@ -405,7 +474,7 @@ def render(rows: list[dict], repo: str) -> str:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ROCm wheels — {html.escape(repo)}</title>
+<title>ROCm Wheels — {html.escape(repo)}</title>
 <style>
  body {{ font-family: system-ui, sans-serif; max-width: 54rem;
         margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }}
@@ -415,11 +484,13 @@ def render(rows: list[dict], repo: str) -> str:
  pre {{ background: #f6f8fa; padding: .8rem; overflow-x: auto;
        border-radius: 6px; }}
  code {{ font-size: .92em; }}
- .note {{ color: #555; font-size: .92em; }}
+ .note {{ color: #555; font-size: .92em; font-weight: normal; }}
+ .scroll {{ overflow-x: auto; }}
+ .scroll td, .scroll th {{ white-space: nowrap; vertical-align: bottom; }}
 </style>
 </head>
 <body>
-<h1>ROCm PyTorch wheels</h1>
+<h1>ROCm Wheels</h1>
 
 <p>One PEP 503 index per ROCm version and GPU architecture. The wheels
 themselves are GitHub release assets; these pages point at them, with a
@@ -431,13 +502,15 @@ themselves are GitHub release assets; these pages point at them, with a
   "rocm-torch[device-{html.escape(first)}]"</pre>
 
 <table>
-<thead><tr><th>ROCm</th><th>index</th>{head}
+<thead><tr><th>ROCm</th><th>index</th>
 <th><code>rocm-torch</code></th><th>builds</th>
 <th>platform tags</th></tr></thead>
 <tbody>
-{chr(10).join(body) if body else '<tr><td colspan="8">none published</td></tr>'}
+{chr(10).join(body) if body else '<tr><td colspan="5">none published</td></tr>'}
 </tbody>
 </table>
+
+{render_versions(rows)}
 
 <h2>Choosing a version</h2>
 
@@ -509,10 +582,15 @@ def main() -> int:
     rows = write_tree(root, builds)
 
     # The same list as data, so the weekly probe resolves every index
-    # that exists rather than the ones someone remembered to name.
+    # that exists rather than the ones someone remembered to name. The
+    # install selector on the docs site (docs/javascripts/wheels.js)
+    # reads it too, which is what metapackages, python and versions
+    # are here for.
     (root / "index.json").write_text(json.dumps(
         {"indexes": [{k: r[k] for k in ("arch", "rocm", "path", "alias",
-                                        "latest", "builds", "metapackage")}
+                                        "latest", "builds", "metapackage",
+                                        "metapackages", "python",
+                                        "versions")}
                      for r in rows]}, indent=1, sort_keys=True) + "\n",
         encoding="utf-8")
     out = root / "index.html"
