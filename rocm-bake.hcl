@@ -1,14 +1,3 @@
-# PyTorch ROCm gfx950 Build - Buildx Bake Definition
-# Uses the bare-metal Zot registry on Strix for cache storage; build
-# nodes are Strix, snoc-thinkstation and snoc-gaming (see the Makefile)
-#
-# Targets:
-#   pytorch-base  - ROCm base with dev tools
-#   pytorch       - Full PyTorch build with deps
-#   pytorch-run   - Minimal runtime image
-#   pytorch-test  - Build + test in one pass
-#   all           - All targets (default)
-#
 # Usage:
 #   docker buildx bake -f rocm-bake.hcl                     # build all (local)
 #   docker buildx bake -f rocm-bake.hcl --push              # build + push to Zot
@@ -18,7 +7,6 @@
 #
 # Override variables at build time:
 #   docker buildx bake -f rocm-bake.hcl --set 'target.pytorch.args.PYTORCH_VERSION=2.15.0'
-#   docker buildx bake -f rocm-bake.hcl --set 'target.pytorch.args.ROCM_VERSION=7.14'
 
 # Bare-metal zot on Strix (zot.service, /etc/zot/config.json), plain HTTP
 # on the tailnet. Resolving this name inside a build requires the builder
@@ -94,8 +82,7 @@ variable "GIT_REF" {
 # The Makefile passes it; empty means "no repo tag", not "unknown".
 # PyTorch v2.15.0's own pins: .ci/docker/triton_version.txt (3.9.0) and
 # .ci/docker/ci_commit_pins/triton.txt. Building this commit gives the
-# triton PyTorch expects, for ROCm 10.1 instead of AMD's newest
-# published channel (7.2.0).
+# triton PyTorch expects.
 # The release the pinned TRITON_REF belongs to. The ref is a bare SHA
 # and carries no version, which is why the published tag used to have
 # no version component. Bump both together.
@@ -352,7 +339,7 @@ variable "TORCHVISION_REF" {
 #
 # v0.1.10 is the newest tag. Note that ATOM declares no `aiter`
 # dependency or version range at all, so nothing checks our
-# AITER_REF = v0.1.29.post1 against what this tag expects — ATOM
+# AITER_REF against what this tag expects — ATOM
 # dispatches into AITER per-op across 701 call sites, so a mismatch
 # surfaces deep in one model's path rather than at import. Unassessed,
 # deliberately: the import check in Dockerfile.atom is the first thing
@@ -517,7 +504,7 @@ variable "MANYLINUX_IMAGE" {
 
 
 # CuPy, built from source because no published wheel fits: PyPI's
-# cupy-rocm-7-0 targets ROCm 7.0 against our 10.1, and plain `cupy`
+# cupy-rocm-7-0 targets ROCm 7.0, and plain `cupy`
 # ships only an sdist. LMCache's MP server imports it unconditionally.
 variable "CUPY_REF" {
   default = "v14.2.0"
@@ -802,14 +789,10 @@ variable "REQUIRE_SCCACHE" {
 # torch.cuda.is_available() is false, and a buildkit RUN step has no
 # /dev/kfd — the same reason the build logs "no ROCm-capable device is
 # detected". It is a verification step for a finished image on a real
-# GPU (`make test` on snoc-strix), not something that can run inside the
+# GPU (`make test`), not something that can run inside the
 # build graph, and including it here made build-all and push-all fail at
 # the last target every time.
-# pytorch-run is deliberately absent. The runtime image is only worth
-# publishing where it can be exercised, and no node currently has a
-# usable GPU; building it every run costs time and a Zot push for an
-# artifact nobody can test. `make push-runtime` still builds it, and it
-# belongs back in this list once a GPU node is available.
+# pytorch-run is absent too. `make push-runtime` builds it.
 group "default" {
   targets = [
     "rocm-runtime", "pytorch-src", "pytorch-base", "pytorch",
@@ -834,11 +817,7 @@ group "wheels" {
 # The serving stack: vLLM and LMCache, plus the NIXL wheel both of them
 # transfer KV cache through.
 #
-# Also in `default`, so push-all covers them. The old note here said
-# folding them in would make every push-all an hours-long run; that
-# argument no longer holds, because STAGE_3 already contains aiter-wheel
-# and its kernel prebuild dominates everything else (~50 min on gfx950,
-# hours on gfx1201). push-all was already that long.
+# Also in `default`, so push-all covers them.
 #
 # This group stays as a way to build the serving stack on its own.
 # mori-wheel is here because vllm installs the MORI client, so the
@@ -883,8 +862,8 @@ group "cpu" {
 # target declares its own cache below.
 
 # ─── Slim ROCm base ──────────────────────────────────────────────
-# AMD's dev-ubuntu-26.04:10.1.0-full compresses to a single 8.67 GB
-# layer carrying kernel libraries for every architecture it supports.
+# AMD's dev-ubuntu-26.04 image is a single layer carrying kernel
+# libraries for every architecture it supports.
 # Each image here is built for one. This target prunes it to that one
 # and flattens the result — see docker/rocm-prune.sh — and everything
 # downstream builds FROM it rather than from AMD's tag.
@@ -1803,7 +1782,7 @@ target "vllm" {
     # Found on gfx1151. Dockerfile.vllm uses MEM_PER_JOB_GB=1, where
     # every other Dockerfile here uses 2, because a measured gfx1201
     # run averaged 0.75GB per job. That arithmetic is right on a 128GB
-    # node and wrong on snoc-strix, which has 30GB: the heuristic read
+    # node and wrong on a 30GB one, as snoc-strix then was: the heuristic read
     # 21GB available, chose 20 jobs, and the first of the 7GB outliers
     # the comment at MEM_PER_JOB_GB itself warns about took the build
     # out with ResourceExhausted. Nothing could override it.
