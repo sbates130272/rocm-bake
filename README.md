@@ -1,8 +1,13 @@
 # rocm-bake
 
-Reproducible builds of PyTorch, Triton, AITER, CuPy, NIXL, MORI, vLLM
-and LMCache against ROCm, on a three-node BuildKit fleet, with every
-artifact published to a local OCI registry.
+Reproducible builds of PyTorch, torchvision, Triton, AITER, ATOM, CuPy,
+NIXL, MORI, vLLM and LMCache against ROCm, and the public pip indexes
+those builds are installed from.
+
+The same build runs in two places. A three-node BuildKit fleet publishes
+every artifact to a local OCI registry, and is where the measuring and
+the GPU testing happen. AWS CodeBuild builds every night, and on Sunday
+builds all four architectures and publishes the wheels.
 
 Plus two lanes that are not tied to ROCm at all, so the serving path
 can be exercised on any machine: an arch-free vLLM that serves from a
@@ -10,6 +15,27 @@ captured latency profile instead of a GPU, and a CPU build of vLLM and
 LMCache that serves real tokens from a small model.
 
 **Full documentation: <https://sbates130272.github.io/rocm-bake/>**
+
+## Install the wheels
+
+Every architecture has a pip index, and a `rocm-torch` metapackage
+that pins the set built together:
+
+```bash
+pip install \
+  --index-url https://sbates130272.github.io/rocm-bake/data/wheels/gfx950/ \
+  --extra-index-url https://pypi.org/simple \
+  "rocm-torch[device-gfx950]"
+```
+
+Substitute `gfx1201`, `gfx1151` or `gfx1250` for another card. It needs
+the matching ROCm on the host and Python 3.14. uv wants the two index
+flags the other way round; [Install Wheels][wheels] has a selector that
+writes the command for your card, ROCm version and installer, and
+[the index page][whl] lists every version each index holds.
+
+[wheels]: https://sbates130272.github.io/rocm-bake/wheels/
+[whl]: https://sbates130272.github.io/rocm-bake/data/wheels/
 
 ## Live Reports
 
@@ -19,12 +45,13 @@ They are **not** comparable with each other.
 | | What it measures | Published | Older runs |
 | --- | --- | --- | --- |
 | **[Fleet runs][perf]** | Every wheel across all three SNOC nodes at once, instrumented — CPU, compiler-cache and registry traffic sampled throughout | on demand, from a build node | interactive chart, selector over every run |
-| **[Nightly builds][nightly]** | One warm bake per architecture on AWS CodeBuild, published to ECR — phase wall clock and cache errors | 02:17 UTC, from CI | table of every run |
+| **[Nightly builds][nightly]** | A warm bake on AWS CodeBuild, published to ECR: one architecture Monday to Saturday, all four on Sunday — phase wall clock and cache errors | 02:17 UTC, from CI | table of every run |
 
 A fleet run is a parallel build across three nodes sharing a compiler
 cache; a nightly is sequential bakes on one rented machine. Both keep
 every run published, each behind a `<stamp>/` permalink — but only the
-fleet page charts, because a rented machine has nothing to sample.
+fleet page has the sampled chart, because a rented machine has nothing
+to sample; the nightly page plots its wall clock per night and no more.
 Details: [Live reports][reports].
 
 For fleet runs, `make perf-serve` is the same chart on `:8090` for a
@@ -63,8 +90,8 @@ That table is generated from `rocm-bake.hcl` by `make version-scrub`, and
 CI fails if it drifts. Triton is pinned to a commit (`TRITON_REF`) as well
 as a version; `RUST_VERSION` and `SCCACHE_VERSION` are toolchain pins and
 live in [the bake variables reference][vars]. Built for `gfx950` (default),
-`gfx1201` and `gfx1250` — plus two arch-free lanes that need no GPU at
-all, which is how the serving stack gets tested: [emulated
+`gfx1201`, `gfx1151` and `gfx1250` — plus two arch-free lanes that need no GPU at
+all, which is how the serving stack gets tested in CI: [emulated
 serving][emu] for timing without tokens, and [CPU serving][cpu] for
 tokens without timing.
 
@@ -129,24 +156,33 @@ same claim as the `gpu` capability:
 
 The fleet is driven by hand and registers no CI runner. The nightly
 builds on AWS CodeBuild instead, publishing to ECR and sharing a
-compiler cache on S3 — one measured night is $13.94. See
+compiler cache on S3: one architecture Monday to Saturday, and all four
+on Sunday, when the wheels are published. How it is set up and what a
+run costs:
 [Building on AWS](https://sbates130272.github.io/rocm-bake/operations/aws/).
 
 ## Build targets
 
 ```text
-rocm-runtime ─► pytorch-base ─┬─► triton-wheel ─┬─► pytorch ─┬─► pytorch-run
-                              │                 │            ├─► nixl-wheel
-                              │                 │            ├─► aiter-wheel
-                              │                 │            └─► torchvision-wheel
-                              │                 ├─► pytorch-wheel
-                              │                 └─► pytorch-test
+rocm-runtime ─► pytorch-base ─┬─► triton-wheel ─► pytorch-wheel ─┬─► pytorch ─┬─► pytorch-run
+                              │                                  │            ├─► nixl-wheel
+                              │                                  │            ├─► aiter-wheel
+                              │                                  │            ├─► torchvision-wheel
+                              │                                  │            └─► atom-wheel
+                              │                                  └─► pytorch-test
                               ├─► cupy-wheel
                               └─► mori, mori-wheel
 
+pytorch-wheel           ◄─ pytorch-src (the checkout, as its own image)
 lmcache, lmcache-wheel  ◄─ cupy-wheel, nixl-wheel, pytorch, triton-wheel
-vllm,    vllm-wheel     ◄─ aiter-wheel, lmcache-wheel, nixl-wheel,
+vllm,    vllm-wheel     ◄─ aiter-wheel, lmcache-wheel, mori-wheel, nixl-wheel,
                            torchvision-wheel, pytorch, triton-wheel
+atom-vllm               ◄─ atom-wheel, vllm
+vllm-emu-capture        ◄─ vllm
+
+vllm-emu, vllm-emu-wheel         nothing above; no ROCm in them
+lmcache-cpu, lmcache-cpu-wheel   nothing above; no ROCm in them
+vllm-cpu, vllm-cpu-wheel  ◄─ lmcache-cpu-wheel
 ```
 
 `rocm-runtime` is AMD's ROCm SDK cut down to the one GPU architecture
@@ -154,15 +190,18 @@ being built for and flattened into a single layer: 8.67 GB becomes
 1.54 GB, and every image downstream inherits the difference. See
 [Image sizes](https://sbates130272.github.io/rocm-bake/reference/image-sizes/).
 
-Eighteen targets, three groups (`default`, `wheels`, `serving`). Bake
+Twenty-eight targets, five groups (`default`, `wheels`, `serving`,
+`emu`, `cpu`). Bake
 derives the DAG from each target's `contexts`, so asking for `vllm`
 alone builds everything it needs.
 
-`pytorch`/`pytorch-wheel`, `lmcache`/`lmcache-wheel`, `mori`/`mori-wheel`
-and `vllm`/`vllm-wheel` are **siblings, not parent and child** — each pair is two stages over one
+`lmcache`/`lmcache-wheel`, `mori`/`mori-wheel` and `vllm`/`vllm-wheel`
+are **siblings, not parent and child** — each pair is two stages over one
 Dockerfile, with identical dependencies and neither feeding the other.
 They are scheduled one at a time so the second reuses the first's builder
-stage; run concurrently they compile the same objects twice. Full table with tags:
+stage; run concurrently they compile the same objects twice. `pytorch`
+used to be the fourth such pair and no longer is: it takes its torch
+from `pytorch-wheel` rather than compiling its own. Full table with tags:
 [Build targets](https://sbates130272.github.io/rocm-bake/reference/build-targets/).
 
 ## Four caches
@@ -216,14 +255,15 @@ The live numbers are at **[data/perf/][perf]** and
 
 | | |
 | --- | --- |
-| `rocm-bake.hcl` | The build graph: 16 targets, 3 groups, 52 variables |
+| `rocm-bake.hcl` | The build graph: 28 targets, 5 groups, 68 variables |
 | `manifests/` | The fleets: which machines, what each is for, how fast its uplink |
 | `ansible/` | Makes a machine match the manifest; inventory is the manifest |
 | `Makefile` | Wrapper; reads what is built from `rocm-bake.hcl` and where from the manifest |
-| `docker/` | Ten Dockerfiles and the ROCm prune script; build context is always the repo root |
+| `docker/` | Nineteen Dockerfiles and the scripts they run; build context is always the repo root |
 | `telemetry/build.sh` | Wraps a bake, emits Prometheus metrics |
-| `serving/` | Compose file for the vLLM + LMCache pair |
-| `.builders/` | Node setup, the balancer, the benchmark harness, registry readers |
+| `serving/` | Compose files for the vLLM + LMCache pair on GPU and on CPU, and for emulator capture |
+| `.builders/` | Node setup, the balancer, the benchmark harness, registry readers, the wheel index and its publisher |
+| `.github/workflows/` | CI, the nightly and weekly build on AWS, the docs deploy, the weekly probe of the published indexes |
 | `docs/` | This documentation, published to `gh-pages` |
 
 ## Documentation
@@ -239,8 +279,10 @@ make docs-build    # into dist/site; fails on a broken internal link
 Benchmark results are **not** committed to this branch. They are pushed
 onto `gh-pages` separately by `make bench-publish` and `make
 perf-publish`, run from a build node, because that is the only place
-the numbers exist; the nightly's are written there by CI. The docs
-workflow preserves `data/` when it deploys. See [Live reports][reports].
+the numbers exist; the nightly's are written there by CI. The wheel
+indexes under `data/wheels/` are written there too, whenever wheels are
+published. The docs workflow preserves `data/` when it deploys. See
+[Live reports][reports].
 
 ## License
 

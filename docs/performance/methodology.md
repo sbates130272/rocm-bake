@@ -136,8 +136,9 @@ shows a distribution over time.
 ## Why Job Count And Architecture Are In The Key
 
 Both are dominant parameters, not nuisance ones. The same cold PyTorch
-is 6892 s at 5 jobs and 2342 s at 32, and vLLM's kernel prebuild is
-about 50 minutes on `gfx950` against hours on `gfx1201`. Pooling across
+is 6892 s at 5 jobs and 2342 s at 32, and AITER's kernel prebuild,
+when `PREBUILD_KERNELS` turns it on, is about 50 minutes on `gfx950`
+against hours on `gfx1201`. Pooling across
 either coordinate produces an average of nothing.
 
 The harness resolves the architecture through make rather than a

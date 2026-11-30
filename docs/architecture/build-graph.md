@@ -1,12 +1,12 @@
 # Build Graph
 
-`rocm-bake.hcl` declares eighteen buildable targets. Bake derives the
+`rocm-bake.hcl` declares twenty-seven buildable targets. Bake derives the
 DAG from the `contexts` each names and orders it itself, so asking for
 `vllm` alone builds everything beneath it in dependency order.
 
 ```mermaid
 flowchart TD
-    rocm["rocm-runtime<br/><i>rocm/dev-ubuntu-26.04:10.1.0-full,<br/>pruned to one arch</i>"]
+    rocm["rocm-runtime<br/><i>rocm/dev-ubuntu-26.04:10.2.0-full,<br/>pruned to one arch</i>"]
     base["pytorch-base"]
     src["pytorch-src<br/><i>source only, noarch</i>"]
     triton["triton-wheel<br/><i>noarch</i>"]
@@ -24,44 +24,70 @@ flowchart TD
     vllmw["vllm-wheel"]
     mori["mori<br/><i>UMBP runtime image</i>"]
     moriw["mori-wheel"]
+    atomw["atom-wheel"]
+    atomv["atom-vllm"]
+    cap["vllm-emu-capture"]
 
     rocm --> base
-    src --> pt
     src --> ptw
     rocm --> run
     base --> triton
     base --> cupy
-    base --> pt
-    triton --> pt
-    pt --> ptw
+    base --> ptw
+    triton --> ptw
+    ptw --> pt
+    ptw --> test
     pt --> run
-    pt --> test
     pt --> aiter
     triton --> aiter
     pt --> tv
+    pt --> atomw
     pt --> nixl
     pt --> lmc
     triton --> lmc
     nixl --> lmc
     cupy --> lmc
-    lmc --> lmcw
+    lmc -. "same inputs" .- lmcw
     pt --> vllm
     triton --> vllm
     aiter --> vllm
     nixl --> vllm
     lmcw --> vllm
+    moriw --> vllm
     tv --> vllm
-    vllm --> vllmw
+    vllm -. "same inputs" .- vllmw
     base --> mori
-    base --> moriw
+    mori -. "same inputs" .- moriw
+    atomw --> atomv
+    vllm --> atomv
+    vllm --> cap
+
+    subgraph free["No ROCm, no architecture"]
+        emu["vllm-emu"]
+        emuw["vllm-emu-wheel"]
+        lmcc["lmcache-cpu"]
+        lmccw["lmcache-cpu-wheel"]
+        vcpu["vllm-cpu"]
+        vcpuw["vllm-cpu-wheel"]
+        emu -. "same inputs" .- emuw
+        lmcc -. "same inputs" .- lmccw
+        lmccw --> vcpu
+        vcpu -. "same inputs" .- vcpuw
+    end
 ```
+
+A dotted line joins two stages of one Dockerfile: the pair take the
+same inputs and neither feeds the other. `pytorch` is not such a pair
+any more — it installs the torch that `pytorch-wheel` built rather
+than compiling its own, so the edge is a real one.
 
 Six edges are not obvious from the names.
 
 **`triton-wheel` builds from the base, not from `pytorch`.** Triton
 needs `cmake<4` while PyTorch pulls cmake 4.x, so they cannot share an
-environment — which also lets Triton build in parallel with PyTorch. It
-is the only target with no architecture in its tag.
+environment — which also lets Triton build in parallel with PyTorch. Of
+the targets that build against ROCm, it and `pytorch-src` are the only
+ones with no architecture in their tags.
 
 **`cupy-wheel` hangs off the base too**, because CuPy has no torch
 dependency. It is not optional: LMCache's MP server imports cupy at
@@ -69,12 +95,12 @@ module scope, no published wheel fits this stack, and without it the
 server dies on the first request while vLLM waits five minutes before
 reporting a generic engine failure.
 
-**`mori` hangs off the base and nothing consumes it.** MORI is built
-with `BUILD_TORCH_SYMM=OFF`, so it needs no torch and sits beside
+**`mori` hangs off the base and nothing consumes the image.** MORI is
+built with `BUILD_TORCH_SYMM=OFF`, so it needs no torch and sits beside
 `cupy-wheel` rather than behind the PyTorch compile. Nothing points
-*out* of it either: UMBP runs as its own multi-process service, so the
-image is a leaf rather than an input to `vllm`. See
-[MORI and UMBP](mori.md).
+*out* of the image either: UMBP runs as its own multi-process service,
+so it is a leaf. Its sibling `mori-wheel` is not: `vllm` installs the
+MORI client from it. See [MORI and UMBP](mori.md).
 
 **`vllm` consumes `lmcache-wheel`.** vLLM ships the LMCache MP
 connector but imports `lmcache.utils` from it, so the wheel must exist
@@ -98,15 +124,27 @@ why it cannot be installed into `pytorch` itself.
 | --- | --- |
 | `default` | `rocm-runtime`, `pytorch-src`, `pytorch-base`, `pytorch`, `pytorch-wheel`, `triton-wheel`, `aiter-wheel`, `torchvision-wheel`, `atom-wheel`, `cupy-wheel`, `nixl-wheel`, `vllm`, `vllm-wheel`, `lmcache`, `lmcache-wheel`, `mori`, `mori-wheel` |
 | `wheels` | `pytorch-wheel`, `triton-wheel`, `aiter-wheel`, `nixl-wheel`, `torchvision-wheel`, `atom-wheel`, `cupy-wheel`, `vllm-wheel`, `lmcache-wheel`, `mori-wheel` |
-| `serving` | `torchvision-wheel`, `cupy-wheel`, `nixl-wheel`, `vllm`, `vllm-wheel`, `lmcache`, `lmcache-wheel` |
+| `serving` | `torchvision-wheel`, `cupy-wheel`, `nixl-wheel`, `vllm`, `vllm-wheel`, `lmcache`, `lmcache-wheel`, `mori-wheel` |
+| `emu` | `vllm-emu`, `vllm-emu-wheel` |
+| `cpu` | `lmcache-cpu`, `lmcache-cpu-wheel`, `vllm-cpu`, `vllm-cpu-wheel` |
 
-There is no `all` group. Two targets are deliberately outside `default`:
+There is no `all` group. `emu` and `cpu` share no member with the other
+three on purpose: those are driven once per architecture, and these
+produce one artifact for every architecture at once. See
+[emulated serving](emulation.md) and [CPU serving](cpu.md).
+
+Four more targets are in no group at all:
 
 - **`pytorch-test`** cannot run inside the build graph: its stage exits
   1 when `torch.cuda.is_available()` is false, and a BuildKit `RUN` step
   has no `/dev/kfd`. Use `make test` on a GPU node.
-- **`pytorch-run`** is excluded because no node has a usable GPU to
-  exercise it on. `make push-runtime` still builds it.
+- **`pytorch-run`** was left out when no node had a usable GPU to
+  exercise it on, and has not been moved back now that two do.
+  `make push-runtime` still builds it.
+- **`atom-vllm`** is ATOM installed over the vLLM image — see
+  [ATOM and vLLM skew](atom-vllm-skew.md).
+- **`vllm-emu-capture`** is the vLLM image with step tracing, built
+  only to record a latency profile for the emulator.
 
 ## How Inputs Are Wired
 
@@ -117,10 +155,12 @@ contexts — bake's dependency mechanism, and the only one it has.
 contexts = USE_PUB ? {} : {
   triton-wheels = "target:triton-wheel"
   base-img      = "target:pytorch-base"
+  pytorch-src   = "target:pytorch-src"
 }
 args = {
   TRITON_WHEEL_IMAGE = USE_PUB ? PUB_TRITON : "triton-wheels"
   BASE_IMAGE         = USE_PUB ? PUB_BASE   : "base-img"
+  PYTORCH_SRC_IMAGE  = USE_PUB ? PUB_SRC    : "pytorch-src"
 }
 ```
 
@@ -186,7 +226,7 @@ rather than killing a target at step 1 after work is committed.
 ```
 depgraph: these images are needed but not published, and nothing in
 this run builds them:
-  …/rocm-pytorch/pytorch:2.15.0-10.1.0-full-gfx1250
+  …/rocm-pytorch/pytorch:2.15.0-10.2.0-full-gfx1250
       needed by: aiter-wheel, lmcache-wheel, nixl-wheel,
                  torchvision-wheel, vllm-wheel
    build it with: make push-pytorch
@@ -203,7 +243,8 @@ builds on one box each derive `MAX_JOBS` from `MemAvailable` as though
 alone, and oversubscribe it. The cost model is `target-costs` plus each
 node's `link_mbps` from the [fleet manifest](fleet.md), ranked on
 finishing soonest rather than least loaded because this fleet's upload
-speeds span a factor of 25.
+speeds differ by more than a hundredfold: 3000 MB/s on the store host,
+106 and 19 on the two remote nodes.
 
 ### Why `build-all` Refuses The Pool
 
@@ -219,19 +260,36 @@ make build-all BUILDER=snoc-think   # single builder, no push
 
 ## `MAX_JOBS`
 
-Left empty, each build derives its job count from `MemAvailable` at
-2 GB per job, sampled when the *compile* step starts — by which point
-its own earlier steps have taken memory. A cold PyTorch that settled at
-21 GB derived 5 jobs where the same node gives a hot run 10, which is
-why [the benchmark harness](../performance/methodology.md) keys its
+Left empty, each build derives its job count from `MemAvailable`,
+sampled when the *compile* step starts — by which point its own earlier
+steps have taken memory. One script, `docker/max-jobs.sh`, does the
+arithmetic for every Dockerfile that compiles: what is available, less
+a reserve, divided by what one job costs, then held to the core count
+and to a ceiling.
+
+Each Dockerfile passes its own three numbers, because the compiles
+differ. PyTorch prices a job at 2 GB, holds back 12 GB and stops at 32
+jobs; vLLM prices a job at 1 GB and stops at 8, as Triton does. The
+reserve is there because a per-job figure prices one compiler process
+and not the build — linking, the largest translation units and a burst
+of about 10 GB in HIP builds arrive whatever the count — and it is
+never more than a quarter of the node, so a small node is not priced
+out altogether. The ceiling is the bound that does not grow with the
+machine.
+
+The count depends on what was free at that moment, so the same node
+can give a cold run and a hot run different answers, which is why
+[the benchmark harness](../performance/methodology.md) keys its
 results by job count.
 
 ## Telling Builds Apart
 
 Every target stamps `rocm-pytorch-build/<target>/<arch>/<RUN_ID>` into
-its BuildKit history record. `RUN_ID` defaults to `dev`.
+its BuildKit history record. `RUN_ID` is `dev` for a bare
+`docker buildx bake`; `make` sets it to a UTC stamp and the commit, and
+the balancer sets its own.
 
-The prefix is this repository's name because a sibling project builds on
-the same nodes with the same convention and the same image names, and a
-shared prefix made its builds indistinguishable from these in `make
-watch`.
+The prefix is this repository's former name. It is there because a
+sibling project builds on the same nodes with the same convention and
+the same image names, and a shared prefix made its builds
+indistinguishable from these in `make build-watch`.

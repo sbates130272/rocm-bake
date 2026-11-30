@@ -23,7 +23,7 @@ nodes:
     connection: ssh
     arch: gfx1201
     capabilities: [build, gpu, metrics]
-    link_mbps: 90
+    link_mbps: 106
 ```
 
 ```bash
@@ -38,6 +38,7 @@ FLEET=<profile> make list-nodes  # a second manifest, if there is one
 | `host` | the address to reach it at. Not the same as `name`: the builder is `snoc-think`, the machine is `snoc-thinkstation` |
 | `connection` | `local` or `ssh`. Exactly one node may be `local` |
 | `arch` | the card it has — **not** the same claim as the `gpu` capability |
+| `platform` | what kind of machine it is; rendered into the builder's labels and the Ansible inventory |
 | `capabilities` | what it is for, below |
 | `link_mbps` | upload throughput to the compiler-cache store |
 | `colour` | its series colour in the perf report, optional |
@@ -51,10 +52,11 @@ Capabilities are the vocabulary everything else speaks:
 | `registry` | hosts Zot |
 | `cache` | hosts the WebDAV compiler-cache store |
 | `metrics` | runs node_exporter on `:9100`, sampled during a perf run |
+| `runner` | hosts a GitHub Actions self-hosted runner. No node in `snoc` declares it |
 
 `arch` versus the `gpu` capability is the distinction that makes a
 cloud builder possible at all. Compiling for `gfx950` does not need a
-`gfx950` card — the fleet has none and cross-compiles for it daily; a
+`gfx950` card — the fleet has none and cross-compiles for it all the same; a
 card is needed only to *run* the result. A manifest that declares no GPU
 node says so and stops:
 
@@ -80,7 +82,8 @@ manifests/<fleet>.yml
                        │                   cache, GPU host, no_proxy)
                        ├── --nodes       → balance.sh's NODES
                        ├── --netmb       → balance.sh's link-cost term
-                       ├── --endpoint    → bench.sh, builder-create.sh
+                       ├── --endpoint    → bench.sh, builder-create.sh,
+                       │                   cpu-test.sh, emu-test.sh
                        ├── --buildkitd   → each builder's buildkitd.toml
                        ├── --inventory   → ansible/inventory/fleet.py
                        └── load()        → perfsample.py, perfreport.py,
@@ -117,10 +120,12 @@ default manifest.
 ## The Scheduler Reads It Too
 
 `balance.sh` charges a target's cache export against the node's link,
-because the fleet's uplinks differ by a factor of 25 — 3000 MB/s on the
-store host, 90 wired, 3.7 over WiFi. Scheduling on build time alone once
-sent `triton-wheel`'s 6 GB export to the WiFi node, where the upload
-took ~28 minutes against the ~4 it took to build.
+because the fleet's uplinks differ by more than a hundredfold — 3000
+MB/s on the store host, 106 from `snoc-think` and 19 from
+`snoc-gaming`, re-measured 2026-11-27. Scheduling on build time alone
+once sent `triton-wheel`'s 6 GB export to `snoc-gaming`, whose link was
+then measured at 3.7 MB/s, where the upload took ~28 minutes against
+the ~4 it took to build.
 
 Those figures live in the manifest as `link_mbps:` because they describe
 the fleet; build and cache costs stay in `target-costs` because they are
@@ -171,7 +176,7 @@ is given and shares none of it, which looks exactly like a slow node.
 1. Add it to `manifests/<fleet>.yml` with its capabilities and a
    measured `link_mbps`.
 2. `make list-nodes` — it should appear.
-3. `make fleet-apply --limit <node>`.
+3. `make fleet-apply ANSIBLE_FLAGS='--limit <node>'`.
 4. `make builder-<node>`.
 5. `.builders/balance.sh --dry-run` — it should be in the plan.
 

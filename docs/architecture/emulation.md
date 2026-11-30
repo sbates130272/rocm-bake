@@ -55,12 +55,13 @@ The result serves. It schedules, batches, admits, streams, and answers
 
 Three things it buys:
 
-**A serving lane that can actually be exercised.** No node on the
-fleet currently has a usable GPU. `vllm`'s verification stops at "it
+**A serving lane that can be exercised anywhere.** The ROCm stack is
+tested end to end only where there is a card — `make serve-test` on a
+GPU node, by hand — and in CI `vllm`'s verification stops at "it
 imports"; `atom-vllm` ships with its plugin disabled and says so. This
 and the [CPU lane](cpu.md) are the only serving artifacts in the repo
-that are tested end to end, and both tests run in CI, on a free
-runner, before anything is published.
+that are tested end to end in CI, on a free runner, before anything is
+published.
 See [`.github/workflows/emu.yml`][ci].
 
 **An installable vLLM for machines without AMD hardware.** Laptops,
@@ -75,7 +76,10 @@ and all of it is observable without a card.
 
 Worth being blunt, because the output looks like a benchmark:
 
-- **It is not a measurement of this repo's stack.** The emulated device
+- **The `gfx1250` pack is not a measurement of this repo's stack.** The
+  image installs one pack, chosen by `EMU_ARCH`, and the default is
+  `gfx1151`, whose timings were measured on a Radeon 8060S. With the
+  `gfx1250` pack the emulated device
   presents as an **AMD Instinct MI455X** — 432 GiB of HBM4 and 256 CDNA 5
   compute units, AMD's published figures — but every latency in the pack
   was captured on an **NVIDIA A40**. The pack is relabelled, not
@@ -101,8 +105,8 @@ Worth being blunt, because the output looks like a benchmark:
   the pack does not describe is extrapolation.
 
 A pack measured on one of this repo's own targets has to be captured
-there, from a real vLLM on a real GPU. The tooling for that exists; no
-such pack has been captured yet. See
+there, from a real vLLM on a real GPU. One has been: the `gfx1151`
+pack, on a Radeon 8060S. `gfx1250` has no card to capture on. See
 [Capturing a pack](#capturing-a-pack).
 
 ### The shipped pack is reduced
@@ -222,7 +226,7 @@ directory against something true.
 
 **Not the plain `gfx` names.** `data/wheels/gfx1151/` is the ROCm wheel
 index for that card. Putting `vllm 0.33.0+empty` beside
-`vllm 0.33.0+rocm10.1.0` is the collision this lane exists to avoid,
+`vllm 0.34.0+rocm102` is the collision this lane exists to avoid,
 one directory further down.
 
 ### Installing from it needs a torch
@@ -230,7 +234,7 @@ one directory further down.
 The index does not contain one, and the metapackage does not pin one:
 
 ```text
-rocm-torch 10.1.0+emu-gfx1151.<digest>  (extra: device-emu-gfx1151)
+rocm-torch 10.1.0+emu.gfx1151.<digest>  (extra: device-emu-gfx1151)
   llm-emu==0.1.0
   vllm==0.33.0+empty
   vllm-emu-shim==0.1.0
@@ -283,7 +287,7 @@ the `device-<arch>` extra, and the release name — so the existing
 machinery carries this lane unchanged.
 
 **It is deliberately not in the per-arch indexes.** An index holding
-both `vllm 0.33.0+rocm10.1.0` and `vllm 0.33.0+empty` would let pip
+both `vllm 0.34.0+rocm102` and `vllm 0.33.0+empty` would let pip
 resolve the emulator build for someone installing
 `rocm-torch[device-gfx950]`: a vLLM that cannot run a kernel, handed to
 someone who asked for a card. One name, one index, no overlap — which
@@ -400,7 +404,7 @@ emulator environment itself:
 | `VLLM_EMULATOR_MEMORY` | from the pack | override the emulated device's memory |
 | `CUDA_VISIBLE_DEVICES` | `""` | belt and braces — no real device is reachable |
 
-`make emu-test` is the five-check version of the same thing. Its last
+`make emu-test` is the six-check version of the same thing. Its last
 two checks are the ones that matter: that no weights were loaded, and
 that wall-clock tracked the latencies the oracle predicted. Everything
 before them only proves the HTTP stack is alive, which it would be even

@@ -22,6 +22,14 @@ repo pinned it. The pin has since moved to v0.34.0 and those symbol-level
 findings have not been re-measured against it; the gate in
 `docker/Dockerfile.atom-vllm` is what re-runs on every build.
 
+One thing has been measured at v0.34.0, on 2026-11-27, and it is the
+blunt version of everything below: with ATOM v0.1.10 installed and its
+plugin armed, vLLM 0.34.0 does not start. Platform detection dies in
+`atom/plugin/vllm/register.py:206` with `ImportError: cannot import
+name 'register_quantization_config'`. That is why the `atom` wheel is
+published in every per-card index and left out of what `rocm-torch`
+installs — see [Install Wheels](../wheels.md#what-rocm-torch-is).
+
 Nothing catches that. There is no reference to `vllm.__version__` anywhere
 under ATOM's `atom/`, and ATOM's `pyproject.toml` declares no `vllm` dependency
 at all, so pip installs any pairing happily. Meanwhile the plugin makes **~320
@@ -127,7 +135,7 @@ Three separate things get conflated:
    LMCache's ROCm platform does not provide cupy. At LMCache v0.5.6
    `RocmDeviceSpec` subclasses `CudaDeviceSpec` and inherits the cupy cache
    context; cupy maps `launch_host_func` to `hipLaunchHostFunc` for HIP >= 5.4
-   (we are on ROCm 10.1); and this repo already builds that ROCm cupy wheel.
+   (we are on ROCm 10.2); and this repo already builds that ROCm cupy wheel.
    The default IPC path is PyTorch storage IPC, not cupy IPC.
 3. **LMCache v0.5.6 imports clean against vLLM 0.33.0.** Measured with the same
    checker pointed at it: 79 import sites, 53 distinct symbols, one unresolved

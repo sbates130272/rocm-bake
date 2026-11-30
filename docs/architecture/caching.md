@@ -9,7 +9,7 @@ compiler flag does the opposite.
 flowchart LR
     build["a build step"]
     local["<b>1. BuildKit content store</b><br/>per node, local disk<br/>gckeepstorage 100GB"]
-    layer["<b>2. Layer cache</b><br/>OCI artifacts in Zot<br/>two-tier: rolling + -ref"]
+    layer["<b>2. Layer cache</b><br/>OCI artifacts in Zot<br/>tiered: own lane, rolling, -ref"]
     sccache["<b>3. sccache</b><br/>nginx WebDAV on Strix :8081<br/>object files, fleet-wide"]
     pull["<b>4. Pull-through</b><br/>Zot mirrors Docker Hub,<br/>GHCR and Quay"]
 
@@ -32,30 +32,49 @@ it is shared with any other project on that node.
 
 Each target exports its layers as OCI artifacts to a `*-cache`
 repository in Zot, so a layer built on one node is reusable from any of
-them.
+them. On AWS the same repositories live in ECR.
 
 | Target | Cache Repository |
 | --- | --- |
 | `rocm-runtime` | `rocm-runtime-cache` |
+| `pytorch-src` | `pytorch-src-cache` |
 | `pytorch-base` | `base-cache` |
 | `pytorch`, `pytorch-wheel` | `pytorch-cache` |
 | `triton-wheel` | `triton-wheel-cache` |
 | `aiter-wheel` | `aiter-wheel-cache` |
 | `torchvision-wheel` | `torchvision-wheel-cache` |
+| `atom-wheel` | `atom-wheel-cache` |
 | `pytorch-run` | `runtime-cache` |
 | `cupy-wheel` | `cupy-wheel-cache` |
 | `nixl-wheel` | `nixl-wheel-cache` |
 | `vllm`, `vllm-wheel` | `vllm-cache` |
 | `lmcache`, `lmcache-wheel` | `lmcache-cache` |
 | `mori`, `mori-wheel` | `mori-cache` |
+| `atom-vllm` | `atom-vllm-cache` |
+| `vllm-emu-capture` | `vllm-emu-capture-cache` |
+| `vllm-emu`, `vllm-emu-wheel` | `vllm-emu-cache` |
+| `lmcache-cpu`, `lmcache-cpu-wheel` | `lmcache-cpu-cache` |
+| `vllm-cpu`, `vllm-cpu-wheel` | `vllm-cpu-cache` |
 
-### Two Tiers
+### Two Tiers, And A Third For A Lane
 
-Reads always consult two refs: the rolling tag, and a frozen `-ref`
-baseline. Writes go to the rolling tag unless `CACHE_TAG_SUFFIX=-ref`
+Reads consult two refs: the rolling tag, and a frozen `-ref` baseline.
+Writes go to the rolling tag unless `CACHE_TAG_SUFFIX=-ref`
 (`CACHE_TAG_SUFFIX=-ref make push-pytorch`), which is how the baseline
 is deliberately refreshed. Without the second tier, one bad build
 overwrites the only cache everyone reads.
+
+Any other suffix makes a tier of a lane's own. A build that sets
+`CACHE_TAG_SUFFIX` writes to that tag and reads it back *first*, ahead
+of the rolling tag and the baseline, so it prefers layers it built
+itself and falls back to the shared ones for the rest. The AWS nightly
+runs with `-nightly`. The read is the part that was missing at first:
+the suffix once scoped writes only, so the nightly exported a cache
+nothing imported and re-executed every step of every "warm" build
+from 2026-11-04 to 2026-11-10.
+
+The arch-free targets — `pytorch-src` and the emu and CPU lanes — have
+no `-ref` tier.
 
 ### Scoped By Architecture
 
@@ -188,8 +207,7 @@ the one we have rather than removing it.
 
 **On a warm build there is nothing to distribute.** Distribution only
 does work on a *miss*. The best recorded nightly ran 4494 requests for
-4129 hits and 116 misses — 97.3 %, measured in the
-[AWS analysis](../operations/aws.md). A scheduler, build servers and a
+4129 hits and 116 misses — 97.3 %. A scheduler, build servers and a
 sandbox, to parallelise 116 compiles.
 
 **The one case where it would pay is cold.**
@@ -224,8 +242,9 @@ below.
 
 ## 4. Pull-Through
 
-`.builders/buildkitd.toml.in` points `docker.io`, `ghcr.io` and
-`quay.io` at Zot, which syncs them on demand. The ROCm base image is
+Each builder's `buildkitd.toml`, rendered from the manifest's
+`registry.mirrors`, points `docker.io`, `ghcr.io` and `quay.io` at Zot,
+which syncs them on demand. The ROCm base image is
 8.67 GB in a single layer, so this is the difference between a build
 that starts in seconds and one that starts after a WAN transfer — which
 is what the [frozen scenario](../performance/index.md#frozen) measures.

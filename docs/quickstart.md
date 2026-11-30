@@ -3,6 +3,10 @@
 From nothing to a published PyTorch image. On a fleet that is already
 set up, skip to [step 5](#step-5-build).
 
+This is for building. To install what is already built, see
+[Install Wheels](wheels.md); to build without a fleet, see
+[Building on AWS](operations/aws.md).
+
 ## Prerequisites
 
 The fleet below is `manifests/snoc.yml`, which is what `FLEET` defaults
@@ -11,11 +15,12 @@ manifest rather than a different set of instructions — see
 [The fleet](architecture/fleet.md).
 
 - All nodes on the same Tailscale network.
-- `snoc-strix`: a `gfx1151` GPU, Docker 27+. Runs the Zot registry, the
-  shared compiler cache, and the GPU tests.
+- `snoc-strix`: a `gfx1151` GPU, Docker 27+. Runs the Zot registry and
+  the shared compiler cache.
 - `snoc-thinkstation`, `snoc-gaming`: Docker 27+, reachable as
   `ssh <host>` from Strix. Both are `gfx1201` (RDNA4): they
-  cross-compile for `gfx950` fine but cannot run the test stage.
+  cross-compile for `gfx950` fine but can only run the GPU tests for a
+  `gfx1201` build. `snoc-thinkstation` is where those run by default.
 - 200 GB+ of disk per node for the BuildKit cache.
 
 ```bash
@@ -216,12 +221,12 @@ By hand:
 
 ```bash
 docker run --rm -it --device /dev/kfd --device /dev/dri \
-  snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/pytorch:2.15.0-10.1.0-full-gfx950
+  snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/pytorch:2.15.0-10.2.0-full-gfx950
 ```
 
 ```python
 import torch
-print(torch.__version__)           # 2.15.0a0+git31a77fc.rocm10.1.0
+print(torch.__version__)           # 2.15.0a0+git31a77fc.rocm10.2.0
 print(torch.cuda.is_available())   # True
 print(torch.cuda.get_device_name(0))
 ```

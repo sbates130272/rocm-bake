@@ -19,14 +19,18 @@ PyPI publishes `amd_mori` for cp310 and cp312. This stack is cp314, so
 there is no wheel to install and the sdist would compile anyway. Same
 situation as CuPy, and the same answer.
 
-## Why It Is Not In The vLLM Image
+## Why The Pool Is Not In The vLLM Image
 
 UMBP in multi-process mode is a *pool*, shared by several workers. Put
-it inside a worker image and its lifetime is tied to one of them, and
-every serving image on every architecture carries a library most of
-them cannot use. So `mori` is its own image, in `default` but
-deliberately not in the `serving` group, and nothing in
-`docker/Dockerfile.vllm` installs it.
+it inside a worker image and its lifetime is tied to one of them. So
+`mori` is its own image, in `default` but deliberately not in the
+`serving` group.
+
+The *client* is a different matter. `docker/Dockerfile.vllm` installs
+the `mori-wheel` and asserts at build time that `UMBPStoreConnector`
+and the standalone runtime import, so the published serving image can
+attach to a pool; that is why `mori-wheel` is in `serving` and the
+`mori` image is not.
 
 ## `BUILD_UMBP` Is The Whole Point
 
@@ -77,10 +81,12 @@ behave as they would on the base image.
 
 ### Configuration Is Environment, Not Flags
 
-UMBP takes no command-line configuration; everything is an environment
-variable, documented upstream in `src/umbp/doc/runtime-env-vars.md`.
-The entrypoint passes every argument after the role through untouched
-and sets only defaults that would otherwise be unset:
+UMBP is configured through environment variables, documented upstream
+in `src/umbp/doc/runtime-env-vars.md`, with one exception: `umbp_master`
+takes its listen address as its first argument and reads no variable
+for it. The entrypoint passes every argument after the role through
+untouched, supplies `UMBP_MASTER_LISTEN` as that argument when none is
+given, and sets only defaults that would otherwise be unset:
 
 | Variable | What the image does |
 | --- | --- |
@@ -129,9 +135,13 @@ from VRAM and proves nothing — every counter stays `operation="store"`.
 That is the same "stored but served none" trap `make serve-test`
 exists for on the LMCache side.
 
-No speed-up was demonstrated. 1.14s against 1.22s on a 0.5B model is
-noise; this establishes the path is correct, not that it is worth
-having.
+That run showed no speed-up — 1.14s against 1.22s on a 0.5B model is
+noise — and established only that the path is correct. A second
+measurement the same day, with `max_tokens=1` so the number is prefill
+plus the KV path, did show one in standalone mode: 0.045s on a hit
+against 0.106s on a miss, 2.4×, after a first retrieval that cost
+0.325s. Embedded mode showed none, 0.106s either way. LMCache's L1
+measured 2.3× on the same test.
 
 ### One Medium Per Node, And What That Costs Here
 
@@ -259,13 +269,11 @@ well — see the round trip above.
     it. Anything that cycles vLLM against a long-lived pool needs
     either headroom or a pool restart in the loop.
 
-**What this does not include.** `mori` is not installed in
-`docker/Dockerfile.vllm`, so none of the above works with the
-published serving image as it stands — the measurement used a
-throwaway image with the mori wheel added. Installing the client there
-is a deliberate decision that has not been taken. It would be the
-*client* library only; the pool stays a separate container, which is
-the whole point of standalone mode.
+**What the measurement used.** A throwaway image with the mori wheel
+added, because the serving image did not carry the client then. It
+does now: `docker/Dockerfile.vllm` installs it. That is the *client*
+library only; the pool stays a separate container, which is the whole
+point of standalone mode.
 
 There is a second, unrelated MORI integration in vLLM: the `moriio`
 connector, which uses `mori.io` to move KV between prefill and decode
@@ -308,9 +316,8 @@ arch-specific code for them to differ in.
 !!! warning "Compiling for RDNA is not the same as working on RDNA"
     The gfx1201 result says the source compiles and the wheel carries
     gfx1201 device code. It does **not** say the kernels are correct
-    there, that the EP dispatch/combine paths work, or that anything
-    has been run on a card — nothing in this repo has executed MORI on
-    any GPU yet. Upstream still lists only MI308X/MI300X/MI325X/MI355X,
+    there or that the EP dispatch/combine paths work: neither has been
+    run on a card here. Upstream still lists only MI308X/MI300X/MI325X/MI355X,
     and its RDMA paths additionally want an IBGDA-capable NIC that this
     fleet does not have.
 

@@ -1,18 +1,28 @@
 # rocm-bake
 
-Reproducible builds of PyTorch, Triton, AITER, CuPy, NIXL, MORI, vLLM
-and LMCache against ROCm, on a three-node BuildKit fleet, with every
-artifact published to a local OCI registry.
+Reproducible builds of PyTorch, torchvision, Triton, AITER, ATOM, CuPy,
+NIXL, MORI, vLLM and LMCache against ROCm, and the
+[public pip indexes](wheels.md) those builds are installed from.
+
+The same build runs in two places. A three-node BuildKit fleet publishes
+every artifact to a local OCI registry, and is where the measuring and
+the GPU testing happen. AWS CodeBuild builds every night, and on Sunday
+builds all four architectures and publishes the wheels.
 
 The build is one `docker buildx bake` file and one Makefile. Everything
 else exists to make that build fast, repeatable and measurable.
 
 ## What It Builds
 
-PyTorch from source against ROCm, with Triton, AITER, CuPy, NIXL, vLLM
-and LMCache on top, for `gfx950` (default), `gfx1201` and `gfx1250`.
-MORI builds alongside them as its own wheel and its own UMBP service
-image — see [MORI and UMBP](architecture/mori.md).
+PyTorch from source against ROCm, with torchvision, Triton, AITER,
+ATOM, CuPy, NIXL, vLLM and LMCache on top, for `gfx950` (default),
+`gfx1201`, `gfx1151` and `gfx1250`. MORI builds alongside them as its
+own wheel and its own UMBP service image — see
+[MORI and UMBP](architecture/mori.md).
+
+Each architecture's wheels are published as a pip index, with a
+metapackage that pins the set built together.
+[Install Wheels](wheels.md) has the command for your card.
 
 And two lanes that are tied to no architecture and need no GPU. One is
 a vLLM built with no device backend, which serves from a captured
@@ -20,8 +30,9 @@ latency profile rather than a card — see
 [emulated serving](architecture/emulation.md). The other is vLLM and
 LMCache built for CPU, which loads a small model and serves real
 tokens — see [CPU serving](architecture/cpu.md). They are the only
-serving lanes here that are tested end to end: the first has timing
-and no tokens, the second tokens and no timing.
+serving lanes here that are tested end to end in CI: the first has
+timing and no tokens, the second tokens and no timing. The ROCm stack
+is tested end to end too, by hand, on a node with a card.
 
 Every pinned version is on the
 [bake variables](reference/bake-variables.md) page, generated from
@@ -44,14 +55,20 @@ comparable with each other — see [Live reports](reports.md).
 
 -   __[Nightly Builds ↗](https://sbates130272.github.io/rocm-bake/data/nightly/)__
 
-    One warm bake per architecture on AWS CodeBuild, 02:17 UTC,
-    published to ECR.
+    A warm bake on AWS CodeBuild at 02:17 UTC, published to ECR. One
+    architecture Monday to Saturday; all four on Sunday, when the
+    wheels are published.
 
 </div>
 
 ## Where To Start
 
 <div class="grid cards" markdown>
+
+-   __Install The Wheels__
+
+    [Install Wheels](wheels.md) picks the index for your card, ROCm
+    version and installer, and says what the set contains.
 
 -   __Build Something__
 
@@ -103,8 +120,11 @@ Both services run on `snoc-strix` as bare-metal systemd units, deployed
 and owned outside this repository. The build targets inspect them and
 never start, stop or configure them.
 
-A second lane builds on AWS CodeBuild each night — no fleet, no
-instances to own, $13.94 a run. See [Building on AWS](operations/aws.md).
+A second lane builds on AWS CodeBuild — no fleet and no instances to
+own, publishing to ECR and sharing a compiler cache on S3. It is the
+lane that publishes the wheels, each Sunday.
+[Building on AWS](operations/aws.md) has how it is set up and what a
+run costs.
 
 ## Conventions
 

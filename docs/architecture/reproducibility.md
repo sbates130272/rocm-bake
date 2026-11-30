@@ -40,7 +40,7 @@ Per-image overrides pin one without the others:
 SDE_PYTORCH=1700000001 make build-pytorch
 ```
 
-The twelve `SDE_*` per-image variables all default to empty, meaning
+The sixteen `SDE_*` per-image variables all default to empty, meaning
 "use `SDE_EPOCH`". Bake reads them from the environment, so `SDE_PYTORCH=…
 make …` works and `make … SDE_PYTORCH=…` does not.
 
@@ -87,21 +87,22 @@ produced indexes `fd260117` and `9c5e5112` around one unchanged manifest
 `91db3c2e`, and a probe `RUN` missed across them.
 
 So provenance is disabled on every image that is a parent or a named
-context — `pytorch-base`, `pytorch`, `triton-wheel`, and `pytorch-wheel`
-by inheritance:
+context — `rocm-runtime`, `pytorch-src`, `pytorch-base`, `pytorch`,
+`triton-wheel`, and `pytorch-wheel` by inheritance:
 
 ```hcl
 NO_PROVENANCE = ["type=provenance,disabled=true"]
 ```
 
-`pytorch-run`, `aiter-wheel`, `torchvision-wheel`, `cupy-wheel`,
-`nixl-wheel`, `vllm`, `lmcache` and `mori` keep theirs — nothing inherits a
-layer stack from them, so their digests may churn freely.
+Every other target keeps its provenance — `pytorch-run`, the remaining
+wheels, `vllm`, `lmcache`, `mori`, `atom-vllm` and the emu and CPU
+lanes. Nothing inherits a layer stack from them, so their digests may
+churn freely.
 
 That is a weaker claim than "nothing builds `FROM` them", and the
 weaker one is the true one: `Dockerfile.vllm` does say
-`FROM ${AITER_WHEEL_IMAGE}` and the same for nixl, lmcache and
-torchvision. Those stages exist only to be bind-mounted from, and each
+`FROM ${AITER_WHEEL_IMAGE}` and the same for triton, nixl, lmcache,
+torchvision and mori. Those stages exist only to be bind-mounted from, and each
 is a `scratch` image holding one wheel — so a churned digest re-runs
 the `pip install` that was going to run anyway, rather than
 invalidating a chain of expensive layers underneath it. The cost that
@@ -113,7 +114,8 @@ here.
 Labels live in the image config, so a changing `revision` or `created`
 gives an image a new digest even when its content is identical — the
 same trap, by a different route. Everything that ships gets full OCI
-provenance; `pytorch-base` gets identity only:
+provenance; `rocm-runtime`, `pytorch-src` and `pytorch-base` get
+identity only:
 
 ```hcl
 OCI_LABELS = {
@@ -138,7 +140,7 @@ mistaken for the commit it came from. It also drives an immutable tag on
 every target:
 
 ```
-…/pytorch:2.15.0-10.1.0-full-gfx950-g<sha>
+…/pytorch:2.15.0-10.2.0-full-gfx950-g<sha>
 ```
 
 `BUILD_DATE` is the commit's own timestamp, not "now", for the same

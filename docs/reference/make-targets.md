@@ -21,7 +21,7 @@ make list-vars     # every variable these targets read, with its value
 | `zot-wheelhouse` | The same with sizes, plus anything extracted into `./dist/wheels` |
 | `zot-logs` | Follow the registry's journal |
 | `image-sizes` | Published image sizes, split into shared and own layers — `LAYERS=1` for the breakdown |
-| `image-data` | Aggregate those into `dist/images/images.json` for the docs site |
+| `image-data` | Aggregate those into `dist/images/<arch>.json` for the docs site |
 | `image-publish` | Commit that onto `gh-pages`; `PUSH=1` to push |
 | `zot-disk` | What the registry actually occupies, deduplicated — registry host only |
 
@@ -105,7 +105,8 @@ names do not match their bake target:
 The rest are the obvious ones: `pytorch`, `rocm-runtime`,
 `pytorch-src`, `aiter-wheel`, `torchvision-wheel`, `cupy-wheel`,
 `nixl-wheel`, `vllm`,
-`vllm-wheel`, `lmcache`, `lmcache-wheel`, `mori`, `mori-wheel`. Group
+`vllm-wheel`, `lmcache`, `lmcache-wheel`, `mori`, `mori-wheel`,
+`atom-wheel`, `atom-vllm`. Group
 targets are
 `build-serving`/`push-serving`, `build-all`/`push-all` (the `default`
 group) and `push-wheels`.
@@ -142,7 +143,9 @@ layer cache nor compiler-cache hits.
 | `wheels-reindex` | Rebuild every public wheel index from the releases; publishes no build |
 | `wheels-reindex-dry` | Show what `wheels-reindex` would change on gh-pages |
 
-`arches-%` takes any target name, not only the documented examples.
+`arches-%` takes any target name. `arches-push-all`,
+`arches-push-wheels`, `arches-perf-warm` and `arches-perf-cold` are the
+ones `make help` lists.
 
 ## Test And Serve
 
@@ -150,6 +153,7 @@ layer cache nor compiler-cache hits.
 | --- | --- |
 | `test` | The in-graph `pytorch-test` stage, which needs a GPU |
 | `gpu-test` | Run a published image on a real GPU — `GPU_HOST=`, `PYTORCH_ROCM_ARCH=` |
+| `serve-load` | Build `vllm` and `lmcache` straight into `GPU_HOST`'s docker daemon, for when a push is not possible; serve the result with `PULL_POLICY=never` |
 | `serve-vllm` | vLLM alone on `GPU_HOST`, no KV offload |
 | `serve-stack` | vLLM plus the LMCache MP server |
 | `serve-wait` | Block until `/health` answers |
@@ -157,6 +161,10 @@ layer cache nor compiler-cache hits.
 | `serve-logs` | Both containers, merged, live (`-cache`, `-sorted` variants) |
 | `serve-status` | What is running on `GPU_HOST` |
 | `serve-down` | Stop and remove |
+| `mori-load` | Build the `mori` image into `GPU_HOST`'s docker daemon |
+| `mori-serve-test` | Start a UMBP pool on `GPU_HOST` and check it serves |
+| `atom-vllm-check` | Re-run the ATOM/vLLM symbol-skew check inside the image |
+| `atom-vllm-doctor` | Report which ATOM plugin patches installed, on a GPU |
 
 `SERVE_DEVICE=cpu` on any `serve-*` rule drives the
 [CPU stack](../architecture/cpu.md#on-the-serving-host) on `GPU_HOST`
@@ -178,13 +186,13 @@ the two lanes here that need no GPU, no ROCm and no fleet.
 | --- | --- |
 | `push-emu` | Build and push both emulator targets |
 | `push-vllm-emu` / `push-vllm-emu-wheel` | Either one on its own |
-| `emu-wheels` | Build the three wheels straight into `./dist/emu` |
+| `emu-wheels` | Build the four wheels straight into `./dist/emu` |
 | `fetch-vllm-emu-wheel` | Pull them back out of Zot instead |
 | `emu-load` | Build the image into the local docker daemon |
 | `emu-test` | Serve a model through the emulator and prove it emulated |
-| `emu-index` | Fetch from Zot and build the `emu` pip index |
-| `emu-index-check` | Resolve that index in a throwaway venv |
-| `emu-publish` | Release the wheels and publish the index (`-dry` first) |
+| `emu-index` | Fetch from Zot and build a pip index per device (`emu-gfx1151`, `emu-gfx1250`) |
+| `emu-index-check` | Resolve each index in a throwaway venv |
+| `emu-publish` | Release the wheels and publish each index (`-dry` first) |
 | `push-vllm-emu-capture` | The per-arch vLLM image with step tracing, for capturing a pack |
 | `emu-capture-serve` | Serve real vLLM on `GPU_HOST` with tracing on (`-status`, `-down`) |
 
@@ -262,7 +270,8 @@ after the server did. Published runs are frozen and stop polling.
 `version-check` needs the network. `version-scrub` reads
 `rocm-bake.hcl` and nothing else, which is what lets
 `version-scrub-check` gate every pull request; the tables it generates
-live between `<!-- BEGIN VERSIONS -->` markers in `README.md` and in
+live between `<!-- BEGIN VERSIONS -->` markers in `README.md` and
+`<!-- BEGIN BAKE_VERSIONS -->` markers in
 [Bake variables](bake-variables.md).
 
 ## Documentation
@@ -291,7 +300,7 @@ live between `<!-- BEGIN VERSIONS -->` markers in `README.md` and in
 | `FLEET` | `snoc` | Which `manifests/<name>.yml` describes the fleet |
 | `FLEET_MANIFEST` | — | A manifest path directly, instead of `FLEET` |
 | `BUILDER` | the manifest's `default_builder` | Which builder, or the pool sentinel for the balancer |
-| `ARCHES` | `gfx950 gfx1201 gfx1250` | What `arches-*` fans out over |
+| `ARCHES` | `gfx950 gfx1201 gfx1151 gfx1250` | What `arches-*` fans out over |
 | `PYTORCH_ROCM_ARCH` | `gfx950` | The architecture for **one** build |
 | `TELEMETRY` | `1` | `0` skips the metrics wrapper |
 | `BAKE_EXTRA` | — | Arbitrary extra flags passed to bake |

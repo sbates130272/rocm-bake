@@ -26,6 +26,16 @@ Both settings are fixed at builder-create time, so the fix is always
 does nothing to an existing builder. If pushes get 401, `docker login`
 as `ci`.
 
+If the login is there and every push is still a 401, look at the
+credential store rather than the registry. The `ci` credential is in
+`pass`, encrypted to a GPG key on a smartcard; with the card absent
+`docker-credential-pass get` fails and docker pushes anonymously. With
+a remote builder it is still the *client's* credential that is used —
+buildx forwards auth from the machine driving the build — so a node
+that can reach the registry perfectly well cannot push on its own.
+`make serve-load` is the way round it for the serving images: it
+builds straight into the GPU host's docker daemon.
+
 ### Push Dies At Exactly 60 Seconds
 
 Zot's default HTTP read timeout is 60 s, measured across the whole
@@ -64,7 +74,7 @@ telemetry textfile, not the store: WebDAV has no stats verb.
 | Log line | Cause |
 | --- | --- |
 | `No such file or directory` on a source path | The client reached a server outside its own container. Structurally impossible now that the server is addressed over a unix socket, but this is what it looked like. |
-| `cache storage failed to read … I/O error` | The store's address did not resolve. Check the `[dns]` block in `.builders/buildkitd.toml.in`, and that the Makefile resolved `WEBDAV_IP` — build containers address the store by IP, not by name. |
+| `cache storage failed to read … I/O error` | The store's address did not resolve. Check `network.nameservers` in the fleet manifest, which is what the builder's `[dns]` block is rendered from, and that the Makefile resolved `WEBDAV_IP` — build containers address the store by IP, not by name. |
 | `Cache write errors` climbing | The store's filesystem is full. `make cache-summary` shows the disk line. |
 
 `SCCACHE_LOG=debug` reveals what sccache's "Cache errors" counter is
@@ -200,7 +210,7 @@ A version with no `+rocm` local segment is the CUDA wheel.
 rather than succeed, so also check that `PIP_CONSTRAINT` is still set
 in the container and that the constraints file still has a
 `torchvision==` line. See
-[Serving stack](../architecture/serving.md#three-upstream-constraints).
+[Serving stack](../architecture/serving.md#two-upstream-constraints).
 
 ## Everything Is Slow And Nothing Is Obviously Broken
 
