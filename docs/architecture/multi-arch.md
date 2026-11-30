@@ -40,9 +40,9 @@ It is **not** RDNA4 despite being gfx11-and-up — `IS_RDNA4` tests for a
 
 ## `gfx1250` Is In The List Without Being In The Fleet
 
-The builders cross-compile — no node has a `gfx950` card, yet the fleet
-builds it daily — so having no card only means `make gpu-test` cannot
-cover it. The ROCm 10.1 toolchain compiles it:
+The builders cross-compile — no node has a `gfx950` card, yet `gfx950`
+is the default build — so having no card only means `make gpu-test`
+cannot cover it. ROCm's toolchain compiles it:
 
 ```bash
 clang -x hip --offload-arch=gfx1250 -nogpulib -c   # exits 0
@@ -188,7 +188,7 @@ pip install \
 
 !!! warning "A downloaded asset does not say which GPU it is for"
     The filenames say which ROCm, and not which architecture.
-    `torch-2.15.0a0+git31a77fc.rocm10.1.0-cp314-cp314-linux_x86_64.whl`
+    `torch-2.15.0a0+git31a77fc.rocm10.2.0-cp314-cp314-linux_x86_64.whl`
     is the same string for gfx950 and gfx1201, and the two files differ
     by about 40MB of device code. Installing *through the index* is
     always correct, because the index path and the `rocm-torch`
@@ -197,10 +197,10 @@ pip install \
 
     Most wheels carry the ROCm version in their own version string —
     `torchvision`, `atom`, `cupy`, `amd_mori` and `lmcache` as
-    `+rocm10.1.0`, and
-    `torch`, `triton` and `amd_aiter` appended to the commit they were
-    built from, as in `2.15.0a0+git31a77fc.rocm10.1.0`. `vllm` carries
-    upstream's own `+rocm101`.
+    `+rocm10.2.0`, and
+    `torch` and `triton` appended to the commit they were built from,
+    as in `2.15.0a0+git31a77fc.rocm10.2.0`. `vllm` carries upstream's
+    own `+rocm102`.
 
     Three do not, each for its own reason. `nixl` and `triton_kernels`
     are pure Python and contain no ROCm code to qualify. `nixl_rocm`
@@ -226,5 +226,6 @@ ROCm 6.3/6.4 against a gfx list without `gfx950`.
 The extra is spelled `device-<arch>` so that when variants do land the
 architecture is already a first-class coordinate.
 
-CI builds two architectures' indexes on every pull request and asserts
+CI builds two architectures' indexes on any pull request that touches
+the build, and asserts
 that each installs its own and only its own.

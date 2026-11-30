@@ -2,14 +2,17 @@
  *
  * Same arrangement as bench.js and for the same reason: the numbers
  * come from the Zot registry on the fleet, which a GitHub-hosted runner
- * cannot reach, so `make image-publish` pushes data/images.json onto
- * gh-pages and this fetches it at runtime.
+ * cannot reach, so `make image-publish` pushes one file per
+ * architecture onto gh-pages, data/images/<arch>.json, with an
+ * index.json beside them, and this fetches them at runtime.
  *
- * Shape of data/images.json (see .builders/imagesizes.py):
- *   { generated, registry, images[], wheels[], caches[], history[] }
+ * Shape of data/images/index.json:
+ *   { arches: [{ arch, file, generated }] }
+ * and of each architecture's file (see .builders/imagesizes.py):
+ *   { generated, registry, arch, images[], wheels[], caches[],
+ *     history[] }
  * where an image is
- *   { repo, tag, arch, pushed, tags, bytes, shared_bytes, own_bytes,
- *     layers: [{ digest, bytes, shared }] }
+ *   { repo, tag, arch, pushed, tags, bytes, shared_bytes, own_bytes }
  *
  * The split into shared and own is the whole point of the page. Every
  * run image here is mostly one ROCm SDK layer that all of them carry,
@@ -23,13 +26,16 @@
 
   // Site root is not knowable from here — Pages serves from
   // /rocm-bake/, `mkdocs serve` from /, dist/site from a file:// path.
-  const CANDIDATES = [
-    "../data/images.json",
-    "../../data/images.json",
-    "data/images.json",
-    "/rocm-bake/data/images.json",
-    "/data/images.json",
+  const ROOTS = [
+    "../data/",
+    "../../data/",
+    "data/",
+    "/rocm-bake/data/",
+    "/data/",
   ];
+
+  // The architecture shown when the URL names none.
+  const DEFAULT_ARCH = "gfx950";
 
   const SHARED_COLOUR = "#b3443b";
   const OWN_COLOUR = "#2a9d8f";
@@ -39,16 +45,65 @@
     return (bytes / 1e9).toFixed(2) + " GB";
   }
 
-  async function load() {
-    for (const url of CANDIDATES) {
-      try {
-        const res = await fetch(url, { cache: "no-store" });
-        if (res.ok) return await res.json();
-      } catch (e) {
-        /* try the next candidate */
-      }
+  async function get(url) {
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      if (res.ok) return await res.json();
+    } catch (e) {
+      /* the caller tries the next candidate */
     }
     return null;
+  }
+
+  // One file per architecture, named by images/index.json. A site last
+  // published before that split has only the single images.json, which
+  // is read as it always was and offers no choice of architecture.
+  //
+  // The choice lives in the URL, ?arch=gfx1201, not in page state:
+  // changing it reloads, which spares re-creating two charts on
+  // canvases that already hold one, and makes a view linkable.
+  async function load() {
+    for (const root of ROOTS) {
+      const index = await get(root + "images/index.json");
+      const arches = (index && index.arches) || [];
+      if (arches.length) {
+        const asked = new URLSearchParams(window.location.search).get("arch");
+        const pick =
+          arches.find((a) => a.arch === asked) ||
+          arches.find((a) => a.arch === DEFAULT_ARCH) ||
+          arches[0];
+        const data = await get(root + "images/" + pick.file);
+        if (data) return { data: data, arches: arches, arch: pick.arch };
+      }
+      const legacy = await get(root + "images.json");
+      if (legacy) return { data: legacy, arches: [], arch: null };
+    }
+    return null;
+  }
+
+  function renderArches(el, arches, current) {
+    if (arches.length < 2) return;
+    const label = document.createElement("label");
+    label.className = "wheel-picker__label";
+    label.textContent = "Architecture";
+    label.htmlFor = "images-arch-select";
+    const select = document.createElement("select");
+    select.id = "images-arch-select";
+    for (const a of arches) {
+      const o = document.createElement("option");
+      o.value = a.arch;
+      o.textContent =
+        a.arch + (a.generated ? " · read " + a.generated.slice(0, 10) : "");
+      o.selected = a.arch === current;
+      select.append(o);
+    }
+    select.addEventListener("change", function () {
+      const q = new URLSearchParams(window.location.search);
+      q.set("arch", select.value);
+      window.location.search = q.toString();
+    });
+    el.replaceChildren(label, select);
+    el.hidden = false;
   }
 
   function note(el, text) {
@@ -258,7 +313,10 @@
     const stampEl = document.getElementById("images-generated");
     if (!tableEl && !splitEl && !histEl && !cacheEl && !wheelEl) return;
 
-    const data = await load();
+    const loaded = await load();
+    const data = loaded && loaded.data;
+    const archEl = document.getElementById("images-arch");
+    if (loaded && archEl) renderArches(archEl, loaded.arches, loaded.arch);
     if (!data) {
       const msg =
         "No image sizes are published yet. Run <code>make image-data</code> " +
@@ -273,7 +331,8 @@
 
     if (stampEl && data.generated) {
       stampEl.textContent =
-        "Read from " + (data.registry || "the registry") +
+        (data.arch ? data.arch + ", read from " : "Read from ") +
+        (data.registry || "the registry") +
         " on " + data.generated + ".";
     }
     if (tableEl) renderTable(tableEl, data);

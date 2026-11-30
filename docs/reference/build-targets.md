@@ -1,10 +1,11 @@
 # Build Targets And Tags
 
-Twenty-one targets. Every published repository is under
+Twenty-seven targets. Every published repository is under
 `snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/`, elided below.
 
 Each target emits **three** tags: a versioned one, `:latest`, and an
-immutable `-g<sha>` tag whenever `VCS_REF` is non-empty.
+immutable `-g<sha>` tag whenever `VCS_REF` is non-empty. `pytorch-test`
+is the exception, with one.
 
 | Target | Repository | Versioned tag |
 | --- | --- | --- |
@@ -18,6 +19,8 @@ immutable `-g<sha>` tag whenever `VCS_REF` is non-empty.
 | `triton-wheel` | `triton-wheel` | `${TRITON_VERSION}-${ROCM_VERSION}` |
 | `aiter-wheel` | `aiter-wheel` | `${PYTORCH_VERSION}-${ROCM_VERSION}-${ARCH}` |
 | `torchvision-wheel` | `torchvision-wheel` | `${TORCHVISION_REF}-${ROCM_VERSION}-${ARCH}` |
+| `atom-wheel` | `atom-wheel` | `${ATOM_REF}-${ROCM_VERSION}-${ARCH}` |
+| `atom-vllm` | `atom-vllm` | `${VLLM_REF}-${ATOM_REF}-${ROCM_VERSION}-${ARCH}` |
 | `cupy-wheel` | `cupy-wheel` | `${CUPY_REF}-${ROCM_VERSION}-${ARCH}` |
 | `nixl-wheel` | `nixl-wheel` | `${NIXL_REF}-${ROCM_VERSION}-${ARCH}` |
 | `vllm` | `vllm` | `${VLLM_REF}-${ROCM_VERSION}-${ARCH}` |
@@ -46,27 +49,32 @@ a compiler, respectively.
 With the current defaults that resolves to:
 
 ```
-rocm-runtime:10.1.0-full-gfx950
-base:10.1.0-full-3.14-gfx950
+rocm-runtime:10.2.0-full-gfx950
+base:10.2.0-full-3.14-gfx950
 pytorch-src:2.15.0
-pytorch:2.15.0-10.1.0-full-gfx950
-pytorch-wheel:2.15.0-10.1.0-full-gfx950
-runtime:2.15.0-10.1.0-full-gfx950
-triton-wheel:3.9.0-10.1.0-full
-aiter-wheel:2.15.0-10.1.0-full-gfx950
-torchvision-wheel:v0.29.2-10.1.0-full-gfx950
-cupy-wheel:v14.2.0-10.1.0-full-gfx950
-nixl-wheel:v1.5.2-10.1.0-full-gfx950
-vllm:v0.33.0-10.1.0-full-gfx950
-vllm-wheel:v0.33.0-10.1.0-full-gfx950
-vllm-emu:v0.33.0-emu
-vllm-emu-wheel:v0.33.0-emu
-vllm-cpu:v0.33.0-cpu
-vllm-cpu-wheel:v0.33.0-cpu
-lmcache-cpu:v0.5.7-cpu
-lmcache-cpu-wheel:v0.5.7-cpu
-lmcache:v0.5.7-10.1.0-full-gfx950
-lmcache-wheel:v0.5.7-10.1.0-full-gfx950
+pytorch:2.15.0-10.2.0-full-gfx950
+pytorch-wheel:2.15.0-10.2.0-full-gfx950
+runtime:2.15.0-10.2.0-full-gfx950
+triton-wheel:3.9.0-10.2.0-full
+aiter-wheel:2.15.0-10.2.0-full-gfx950
+torchvision-wheel:v0.29.2-10.2.0-full-gfx950
+atom-wheel:v0.1.10-10.2.0-full-gfx950
+atom-vllm:v0.34.0-v0.1.10-10.2.0-full-gfx950
+cupy-wheel:v14.2.0-10.2.0-full-gfx950
+nixl-wheel:v1.5.2-10.2.0-full-gfx950
+mori:v1.2.5-10.2.0-full-gfx950
+mori-wheel:v1.2.5-10.2.0-full-gfx950
+vllm:v0.34.0-10.2.0-full-gfx950
+vllm-wheel:v0.34.0-10.2.0-full-gfx950
+vllm-emu-capture:v0.34.0-10.2.0-full-gfx950
+vllm-emu:v0.34.0-emu
+vllm-emu-wheel:v0.34.0-emu
+vllm-cpu:v0.34.0-cpu
+vllm-cpu-wheel:v0.34.0-cpu
+lmcache-cpu:v0.5.8-cpu
+lmcache-cpu-wheel:v0.5.8-cpu
+lmcache:v0.5.8-10.2.0-full-gfx950
+lmcache-wheel:v0.5.8-10.2.0-full-gfx950
 ```
 
 `make zot-tags REPO=rocm-pytorch/pytorch` lists what is actually
@@ -76,7 +84,7 @@ published.
 
 **`triton-wheel` carries no architecture and is version-prefixed.**
 Triton is a compiler and publishes one noarch wheel, so the tag is
-`3.9.0-10.1.0-full`. `wheelhouse.py` parses it without a gfx component.
+`3.9.0-10.2.0-full`. `wheelhouse.py` parses it without a gfx component.
 
 **`pytorch-run` publishes to `runtime`, with the architecture.** It
 compiles nothing and takes no `PYTORCH_ROCM_ARCH`, but it `COPY`s the
@@ -96,10 +104,12 @@ base would overwrite a `gfx1201` one exactly as `runtime` once did.
 | --- | --- |
 | `default` | `rocm-runtime`, `pytorch-src`, `pytorch-base`, `pytorch`, `pytorch-wheel`, `triton-wheel`, `aiter-wheel`, `torchvision-wheel`, `atom-wheel`, `cupy-wheel`, `nixl-wheel`, `vllm`, `vllm-wheel`, `lmcache`, `lmcache-wheel`, `mori`, `mori-wheel` |
 | `wheels` | `pytorch-wheel`, `triton-wheel`, `aiter-wheel`, `nixl-wheel`, `torchvision-wheel`, `atom-wheel`, `cupy-wheel`, `vllm-wheel`, `lmcache-wheel`, `mori-wheel` |
-| `serving` | `torchvision-wheel`, `cupy-wheel`, `nixl-wheel`, `vllm`, `vllm-wheel`, `lmcache`, `lmcache-wheel` |
+| `serving` | `torchvision-wheel`, `cupy-wheel`, `nixl-wheel`, `vllm`, `vllm-wheel`, `lmcache`, `lmcache-wheel`, `mori-wheel` |
+| `emu` | `vllm-emu`, `vllm-emu-wheel` |
+| `cpu` | `lmcache-cpu`, `lmcache-cpu-wheel`, `vllm-cpu`, `vllm-cpu-wheel` |
 
-There is no `all` group. `pytorch-test` and `pytorch-run` are
-deliberately outside `default` —
+There is no `all` group. `pytorch-test`, `pytorch-run`, `atom-vllm` and
+`vllm-emu-capture` are in no group at all —
 [why](../architecture/build-graph.md#groups). `wheels` is separate
 because each of its members builds `FROM` an image that must already be
 published, so the group cannot run against a cold registry.
@@ -113,17 +123,25 @@ repository root.
 
 | File | Produces |
 | --- | --- |
+| `Dockerfile.rocm-runtime` | `rocm-runtime` |
+| `Dockerfile.pytorch-src` | `pytorch-src` |
 | `Dockerfile.base` | `pytorch-base` |
 | `Dockerfile.pytorch` | `pytorch`, `pytorch-wheel`, `pytorch-test` |
 | `Dockerfile.runtime` | `pytorch-run` |
 | `Dockerfile.triton` | `triton-wheel` |
 | `Dockerfile.aiter` | `aiter-wheel` |
 | `Dockerfile.torchvision` | `torchvision-wheel` |
+| `Dockerfile.atom` | `atom-wheel` |
+| `Dockerfile.atom-vllm` | `atom-vllm` |
 | `Dockerfile.cupy` | `cupy-wheel` |
 | `Dockerfile.nixl` | `nixl-wheel` |
 | `Dockerfile.vllm` | `vllm`, `vllm-wheel` |
 | `Dockerfile.lmcache` | `lmcache`, `lmcache-wheel` |
 | `Dockerfile.mori` | `mori`, `mori-wheel` |
+| `Dockerfile.vllm-emu` | `vllm-emu`, `vllm-emu-wheel` |
+| `Dockerfile.vllm-emu-capture` | `vllm-emu-capture` |
+| `Dockerfile.vllm-cpu` | `vllm-cpu`, `vllm-cpu-wheel` |
+| `Dockerfile.lmcache-cpu` | `lmcache-cpu`, `lmcache-cpu-wheel` |
 
 A wheel target is the same Dockerfile built to its `wheel` stage, which
 is why each `*-wheel` inherits from its image target.
@@ -132,7 +150,8 @@ is why each `*-wheel` inherits from its image target.
 
 ```mermaid
 flowchart LR
-    up["rocm/dev-ubuntu-26.04:10.1.0-full"] --> base
+    up["rocm/dev-ubuntu-26.04:10.2.0-full"] --> rr
+    rr["<b>rocm-runtime</b><br/>pruned to one arch<br/>one layer"] --> base
     base["<b>base</b><br/>+ Python 3.14<br/>+ dev tools<br/>+ sccache client"]
     base --> pt["<b>pytorch</b><br/>built from source<br/>+ HIP/ROCm<br/>+ our triton wheel"]
     pt --> rt["<b>runtime</b><br/>torch wheel installed<br/>no build tools"]
@@ -142,5 +161,5 @@ flowchart LR
 
 Each target exports its layers to a `*-cache` repository, listed in
 [Caching](../architecture/caching.md#2-the-layer-cache-in-zot). `make
-clean-cache` removes only four of them, locally; the registry must be
+clean-cache` removes all of them, locally; the registry must be
 pruned separately.

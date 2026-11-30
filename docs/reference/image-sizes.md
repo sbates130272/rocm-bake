@@ -2,9 +2,17 @@
 
 What each published image costs to pull, and which part is this
 project's doing. Numbers come from the Zot registry on the fleet; `make
-image-publish` pushes them onto `gh-pages` from the registry host.
+image-publish` pushes them onto `gh-pages` from the registry host, one
+architecture at a time.
+
+<div id="images-arch" class="wheel-picker" hidden></div>
 
 <p id="images-generated"></p>
+
+The page is as current as the last time that was run, and as current
+as Zot: the weekly build on AWS publishes to ECR, so an architecture
+the fleet has not pushed lately shows older tags than the
+[wheel indexes](../wheels.md) do.
 
 ## Shared, And Own
 
@@ -28,14 +36,15 @@ change to the base image, and `own` moving is one of ours.
 
 ## Wheels
 
-The `*-wheel` targets publish scratch images holding one `.whl` each —
+The `*-wheel` targets publish scratch images holding a `.whl`, and for
+a few of them a little more —
 what `make fetch-torch-wheel` and the
 [pip index](../architecture/multi-arch.md#per-architecture-pip-index)
 read, and why run images mount a wheel rather than copy it.
 
 <div id="images-wheels"></div>
 
-No split: one file shares nothing.
+No split: a scratch image shares nothing.
 
 ## Over Time
 
@@ -77,17 +86,21 @@ make image-sizes                      # the table, in the terminal
 make image-sizes LAYERS=1             # with the per-layer breakdown
 make image-sizes IMAGE_ARCH=gfx1201   # a card other than the default
 make zot-disk                         # deduplicated disk, from the Zot host
-make image-data                       # dist/images/images.json
+make image-data                       # dist/images/<arch>.json
 make image-publish                    # commit it to gh-pages, locally
 make image-publish PUSH=1             # and push
+make arches-image-publish PUSH=1      # every architecture in ARCHES
 ```
 
 **One architecture per table.** `shared` counts a digest carried by
 more than one image *in the set compared*, so a table mixing
 cards reports shared layers as unshared and `own` comes out wrong.
+So the site holds one file per architecture, `data/images/<arch>.json`,
+and the selector above chooses between them; `?arch=gfx1201` in the URL
+links to one.
 
-`image-publish` reads the `gh-pages` copy first — the only place
-`images.json`'s history exists.
+`image-publish` reads the `gh-pages` copy of that architecture's file
+first — the only place its history exists.
 
 ## Why The Images Were The Size They Were
 
@@ -95,6 +108,7 @@ Three things, in order of cost.
 
 ### The ROCm SDK Base — 7.13 GB
 
+Measured on ROCm 10.1, which was the pin then:
 `rocm/dev-ubuntu-26.04:10.1.0-full` unpacks to 20.53 GB in one 8.67 GB
 layer: rocBLAS, hipBLASLt and MIOpen kernels for every architecture AMD
 supports, plus a full LLVM. Each image targets one architecture, and

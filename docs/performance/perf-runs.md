@@ -94,9 +94,9 @@ every earlier run.
 `build` is the span of the target's own steps; `total` is the whole
 record. The gap is setup plus export, usually the larger.
 
-**In cold mode the export is excluded.** `--no-push` suppresses the
-image push but not the cache export, a separate registry write, so
-`perfrun.sh` clears it with `--set *.cache-to=`:
+**In cold mode the cache export is excluded.** A cold run pushes its
+images, into its own namespace, but the cache export is a separate
+registry write, and `perfrun.sh` clears it with `--set *.cache-to=`:
 
 > On one gfx1201 run `triton-wheel` reported 38m52s, of which the trace
 > accounted for 15m48s. The other **23m04s — 59% of its headline
@@ -141,8 +141,9 @@ link_mbps: <MB/s>          that node's upload throughput to the store
 
 Cost is `build + cache/link_mbps`, and the packer picks the node that
 finishes **soonest**, not the one least loaded. The second term is not a
-refinement: uplinks span a factor of 25, so the same 6.4 GB export is
-about a minute on one node and 28 on another.
+refinement: the two remote uplinks are 106 and 19 MB/s, so the same
+6.4 GB export is about a minute on one node and nearly six on the
+other. When the slower link was measured at 3.7 MB/s it was 28.
 
 > Ranking on build time alone sent `triton-wheel`, the largest export of
 > any target, to the only node behind WiFi. Moving it to a wired node
@@ -158,11 +159,15 @@ collapses towards zero while the `cache` terms stay:
 > node after 55 s, leaving the WiFi node's four small targets — 2.8 GB
 > between them — as the critical path of a 26-minute run.
 
-Queues are fixed at plan time, so nothing migrates once packed.
+Scheduling is dependency-ordered at dispatch rather than fixed at plan
+time: each target that becomes ready goes to the free node that would
+finish it soonest.
 
 !!! warning "Take the byte figures from a normal run"
-    A cold run passes `--no-push`, so its export counts the cache but
-    not the image — which under-counted `aiter-wheel` by 4.3×.
+    A cold run exports the image and not the cache, so its byte
+    figure is not a normal build's. When cold runs passed `--no-push`
+    it was the other way round, and under-counted `aiter-wheel` by
+    4.3×.
 
 ## Contracts
 

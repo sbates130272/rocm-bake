@@ -47,8 +47,15 @@ that name, so a scrape never sees a declared-but-empty metric.
 ## Where It Lands
 
 ```
-/var/lib/node_exporter/textfile_collector/rocm_pytorch_build.prom
+/var/lib/prometheus/node-exporter/rocm_pytorch_build.prom
 ```
+
+That is Debian's path, which is the one the packaged
+`prometheus-node-exporter` reads. Upstream's own default,
+`/var/lib/node_exporter/textfile_collector`, is used only where the
+Debian directory does not exist. The wrapper used to write to the
+upstream path on a node whose exporter read the other, so every build
+emitted metrics nothing scraped.
 
 Written to a temp path and renamed, so the collector never reads a
 partial file, and picked up by the node_exporter already on `:9100`.

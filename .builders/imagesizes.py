@@ -19,9 +19,16 @@ Registry access is wheelhouse.py's: same manifest walk, same Zot search
 extension, same tag grammar. This adds the layer arithmetic and the
 JSON the documentation site plots.
 
+The site gets one file per architecture, data/images/<arch>.json, and
+an index.json beside them naming which exist. It used to be a single
+data/images.json, which every `make image-publish` overwrote: publish
+four architectures in turn and the page showed the last, with the other
+three surviving only as points in its history.
+
 Usage:
   imagesizes.py <registry> <namespace> --images R... [--wheels R...]
-                [--caches R...] [--layers] [--json PATH]
+                [--caches R...] [--arch A] [--layers] [--json PATH]
+  imagesizes.py --index DIR
 """
 import json
 import re
@@ -32,7 +39,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from wheelhouse import fetch, layers_of, parse_tag, zot_tag_info  # noqa: E402
 
-# How many history points data/images.json keeps. One per `make
+# How many history points each data/images/<arch>.json keeps. One per `make
 # image-data`, and the page plots them as a drift line — enough to see a
 # regression arrive, bounded so a branch GitHub Pages serves does not
 # accumulate a megabyte of JSON nobody reads.
@@ -65,6 +72,56 @@ def tag_arch(tag):
         return parsed[2]
     m = re.search(r"-(gfx[0-9a-z_]+?)(?:-g[0-9a-f]+(?:-dirty)?)?$", tag)
     return m.group(1) if m else None
+
+
+def version_key(tag):
+    """Order two tags of one repository that were pushed at one instant.
+
+    Not a version parser. Two tags of the same repository differ in
+    their leading version fields and agree on the rest, so comparing
+    the numbers positionally orders 10.2.0-full-gfx1250 above
+    10.1.0-full-gfx1250 without knowing which field is which.
+
+    Three things had to be kept out of that comparison, each found by
+    running it against the registry:
+
+    - A tag that does not start with a version. rocm-runtime carries a
+      `sizecheck-gfx1201` from an experiment; its only number is 1201,
+      which outranks 10. Version-led tags sort above any that are not.
+    - The `-g<sha>` suffix, whose hex digits read as numbers. It is
+      stripped before the numbers are taken.
+    - The suffix itself. `10.2.0-full-gfx1250` and
+      `10.2.0-full-gfx1250-gdbaf7ff` are one image; the plain tag is
+      the one a reader recognises, so it wins the last tie.
+    """
+    plain = re.sub(r"-g[0-9a-f]+(?:-dirty)?$", "", tag)
+    return (bool(re.match(r"v?\d", tag)),
+            tuple(int(n) for n in re.findall(r"\d+", plain)),
+            plain == tag)
+
+
+def write_index(directory):
+    """Write DIR/index.json: which architectures have a file here.
+
+    Built from the files rather than passed in, so it cannot name an
+    architecture that was never published or forget one that was.
+    """
+    directory = Path(directory)
+    arches = []
+    for path in sorted(directory.glob("*.json")):
+        if path.name == "index.json":
+            continue
+        try:
+            data = json.loads(path.read_text())
+        except ValueError:
+            continue
+        arches.append({"arch": data.get("arch") or path.stem,
+                       "file": path.name,
+                       "generated": data.get("generated")})
+    out = directory / "index.json"
+    out.write_text(json.dumps({"arches": arches}, indent=1) + "\n")
+    print(f"image index: {out} "
+          f"({', '.join(a['arch'] for a in arches) or 'empty'})")
 
 
 def newest_tag(registry, namespace, repo, tags, arch=None):
@@ -105,9 +162,26 @@ def newest_tag(registry, namespace, repo, tags, arch=None):
         # tag wins and the legacy one cannot resurface. A repo that
         # has never been built for this architecture still falls back,
         # and the `arch` column says `noarch` when it does.
+        #
+        # That preference ran one way only, and triton is the mirror
+        # image of runtime: it *used* to carry an architecture
+        # (`10.1.0-full-gfx950`, October) and is noarch now. "Own tag
+        # wins" then pinned the gfx950 and gfx1201 tables to a
+        # month-old triton while gfx1151 and gfx1250, which never had
+        # an arch-qualified one, showed the current wheel. So when a
+        # repo has both kinds, the kind pushed to most recently is the
+        # scheme in use and the other is the legacy one, whichever way
+        # round the change went.
         own = [t for t in tags if tag_arch(t) == arch]
-        pool = own or [t for t in tags
-                       if parse_tag(t) and parse_tag(t)[2] == "noarch"]
+        noarch = [t for t in tags
+                  if parse_tag(t) and parse_tag(t)[2] == "noarch"]
+
+        def last_push(group):
+            return max((info.get(t, (0, ""))[1] or "" for t in group),
+                       default="")
+
+        pool = own if last_push(own) >= last_push(noarch) else noarch
+        pool = pool or own or noarch
     else:
         # The `or tags` fallback is for an unfiltered call only. Under
         # a filter it would reach for `latest` — an alias to whichever
@@ -124,7 +198,14 @@ def newest_tag(registry, namespace, repo, tags, arch=None):
     clean = [t for t in pool if not t.endswith("-dirty")]
     pool = clean or pool
 
-    pool = sorted(pool, key=lambda t: info.get(t, (0, ""))[1] or "",
+    # Push time first, version second. The second key is not a nicety:
+    # rocm-runtime and base are built with SOURCE_DATE_EPOCH as their
+    # created time, so every tag of theirs reports the same instant and
+    # push time alone cannot order them. The sort is stable, so the tie
+    # went to whichever tag the registry listed first — and the page
+    # showed rocm-runtime:10.1.0-full under a pytorch built on 10.2.
+    pool = sorted(pool, key=lambda t: (info.get(t, (0, ""))[1] or "",
+                                       version_key(t)),
                   reverse=True)
     if not pool:
         return None, None
@@ -250,6 +331,10 @@ def split_args(argv, flag):
 
 
 def main(argv):
+    index = split_args(argv, "--index")
+    if index:
+        write_index(index[0])
+        return 0
     positional = [a for a in argv if not a.startswith("--")]
     # Only the first two bare words are positional; the rest belong to
     # whichever --flag list they follow.
@@ -327,6 +412,7 @@ def main(argv):
         path.write_text(json.dumps({
             "generated": now,
             "registry": f"{registry}/{namespace}",
+            "arch": arch,
             "images": sized(images),
             "wheels": sized(wheels),
             "caches": caches,

@@ -18,9 +18,11 @@ exists where it was produced.
 
 -   __[Nightly Builds — data/nightly/](https://sbates130272.github.io/rocm-bake/data/nightly/)__
 
-    One warm bake per architecture on a rented AWS CodeBuild machine,
-    02:17 UTC, published to ECR. Phase wall clock and cache-error
-    counts, every run kept. A table, not a chart — see below.
+    A warm bake on a rented AWS CodeBuild machine, 02:17 UTC,
+    published to ECR: one architecture Monday to Saturday, all four on
+    Sunday, when the wheels are published. Phase wall clock and
+    cache-error counts, every run kept. A table, not a sampled chart —
+    see below.
 
     Fully automated, and it files a comment on one `nightly`-labelled
     issue as well. [How it works](operations/runners.md#the-nightly),
@@ -111,16 +113,18 @@ narrowed to. A published run is frozen and stops polling.
 | | Fleet runs | Nightly |
 | --- | --- | --- |
 | Where | `data/perf/<stamp>/` | `data/nightly/<stamp>/<arch>/` |
-| Who runs it | an operator, on demand | `schedule:`, nightly |
-| Machines | three, in parallel | one, sequential |
+| Who runs it | an operator, on demand | `schedule:`, nightly; Sunday's is the weekly |
+| Machines | three, in parallel | one per architecture, one after another |
 | Caches | both live (warm) or neither (cold) | registry + sccache on S3 |
 | Reports | per-target spans, CPU/cache/registry traffic | phase wall clock, cache errors |
 | Harness | `.builders/perfrun.sh` | `.builders/nightly.sh` |
 | Index | `perfsite.py` — selector over every run | `nightlysite.py` — one table of every run |
 | Older runs | dropdown, plus `<stamp>/` permalinks | table rows, plus `<stamp>/` permalinks |
-| Charted | yes — CPU, memory, per-target spans | no |
+| Charted | yes — CPU, memory, per-target spans | warm wall clock per night, nothing sampled |
 | Live view | `make perf-serve` | — |
 
-The nightly skips itself when `main` has not moved since the last
-successful scheduled run, so a gap in the table is usually a quiet week
-rather than a failure.
+Monday to Saturday the nightly skips itself when `main` has not moved
+since the last successful scheduled run, so a gap in the table is
+usually a quiet week rather than a failure. Sunday's run does not
+skip: it builds every architecture whether or not `main` moved, and
+publishes the [wheels](wheels.md) when all of them build.

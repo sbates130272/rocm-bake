@@ -15,8 +15,8 @@ make cpu-test      # serve a model, check the answer and the cache
 
 Two images and two wheels, the bake group `cpu`, from
 [`docker/Dockerfile.vllm-cpu`][df-vllm] and
-[`docker/Dockerfile.lmcache-cpu`][df-lmcache]: vLLM v0.33.0 built with
-`VLLM_TARGET_DEVICE=cpu`, LMCache v0.5.7 built with `NO_GPU_EXT=1`,
+[`docker/Dockerfile.lmcache-cpu`][df-lmcache]: vLLM v0.34.0 built with
+`VLLM_TARGET_DEVICE=cpu`, LMCache v0.5.8 built with `NO_GPU_EXT=1`,
 both on `torch==2.15.0+cpu`. No ROCm, NIXL, CuPy, AITER or ATOM
 anywhere in it, and no `${ARCH}` in any tag.
 
@@ -60,7 +60,7 @@ The non-obvious parts:
   SIGILL — not an `ImportError` — without AVX-512 (measured on the bare
   extension under qemu, not through the package). The image sets
   `VLLM_TARGET_DEVICE=cpu` as well. LMCache is versioned
-  `0.5.7+cpu` to match. Note `vllm.__version__` says `0.33.0`; the
+  `0.5.8+cpu` to match. Note `vllm.__version__` says `0.34.0`; the
   suffix is in the distribution version (`vllm --version`).
 - **No Rust frontend.** With no `rustc` on `PATH`, `setup.py` skips the
   optional `vllm-rs` binary.
@@ -69,17 +69,22 @@ The non-obvious parts:
   warmup (`InvalidCxxCompiler: No working C++ compiler found`), and
   `--enforce-eager` only moves the failure to the first request
   (`Failed to find C compiler`, HTTP 500).
-- **vLLM and LMCache are installed in one resolve.** One after the
-  other, LMCache's `opentelemetry-api<=1.40` cap leaves `pip check`
-  failing.
+- **LMCache is installed `--no-deps`.** The two wheels stopped being
+  co-resolvable at vLLM v0.34.0, which needs `opentelemetry-api>=1.45.1`
+  where LMCache caps it at `<=1.40.0`: one resolve ends in
+  `ResolutionImpossible`. vLLM goes in with its dependencies and
+  LMCache without, with its `opentelemetry` ceilings lifted.
 
 ### The connector on CPU
 
 `serving/docker-compose.cpu.yml` passes the bare
 `"kv_connector":"LMCacheMPConnector"`. With LMCache installed vLLM
 resolves that to LMCache's own class (`Using external
-LMCacheMPConnector`); no `kv_connector_module_path` is needed. Measured
-on a repeated 1280-token prefix:
+LMCacheMPConnector`); no `kv_connector_module_path` is needed. From
+LMCache v0.5.8 it also has to pass `"lmcache.mp.use_vmm_api": false`,
+or vLLM v0.34.0 rejects the configuration and the container exits at
+startup. Measured on a repeated 1280-token prefix, at vLLM v0.33.0 and
+LMCache v0.5.7:
 
 | Configuration | Result |
 | --- | --- |
@@ -258,14 +263,14 @@ pip install \
   its `nvidia-*` stack.
 - **The metapackage is still called `rocm-torch`.** The name and its
   ROCm-derived version come from the shared publishing machinery.
-  `rocm-torch[device-cpu]` pins `vllm==0.33.0+cpu` and
-  `lmcache==0.5.7+cpu`; nothing in either contains or needs ROCm.
+  `rocm-torch[device-cpu]` pins `vllm==0.34.0+cpu` and
+  `lmcache==0.5.8+cpu`; nothing in either contains or needs ROCm.
 - **uv refuses it.** vLLM's CPU requirements name `triton-cpu` by direct
   URL, kept as upstream has it. pip fetches it from github.com; uv
   0.13.8 stops with `Package triton was included as a URL dependency`.
 
-It has its own index for the reason `emu` does: `vllm 0.33.0+cpu` must
-never sit beside `vllm 0.33.0+rocm101`.
+It has its own index for the reason `emu` does: `vllm 0.34.0+cpu` must
+never sit beside `vllm 0.34.0+rocm102`.
 
 ## What It Does Not Tell You
 
@@ -278,10 +283,12 @@ never sit beside `vllm 0.33.0+rocm101`.
   real run here mapped `vllm/_C.abi3.so`. The first hosted runner
   without AVX-512 is the confirmation; `cpu-test.sh` prints which
   variant it got.
-- **CI has run it twice, both on hosts with AVX-512.** Both hosted
-  runs landed on an EPYC 9V74 that exposes `avx512f` and
-  `avx512_bf16`, so they too mapped `vllm/_C.abi3.so`. The workflow
-  as it stands, see [In CI](#in-ci), has not itself been timed warm.
+- **CI's first two runs were both on hosts with AVX-512.** Both landed
+  on an EPYC 9V74 that exposes `avx512f` and `avx512_bf16`, so they
+  too mapped `vllm/_C.abi3.so`. It has run daily since, and nobody has
+  checked whether any of those runs drew a host without it. The
+  workflow as it stands, see [In CI](#in-ci), has not itself been
+  timed warm.
 - **`SERVE_DEVICE=cpu` has run on one serving host.** `serve-stack`
   and `serve-test-l2` passed all 14 checks against snoc-thinkstation
   over `DOCKER_HOST=ssh://`, file tier on a dedicated NVMe. That host
@@ -294,9 +301,11 @@ never sit beside `vllm 0.33.0+rocm101`.
   same-answer check reports SKIP, not FAIL.
 - **Nothing about the connector on a GPU.** The bare connector name
   resolving to LMCache's class was measured on CPU only.
-- **Nothing has been published.** `push-cpu`, `cpu-index` and
-  `cpu-publish` have not been run; the index check's recipe passed by
-  hand against this lane's wheels in a container, not through `make`.
+- **No index has been published.** The images and wheel images are in
+  Zot, which is where `SERVE_DEVICE=cpu` pulls them from, but
+  `cpu-publish` has not been run, so there is no public `cpu` index;
+  the index check's recipe passed by hand against this lane's wheels
+  in a container, not through `make`.
 - **Unverified:** reproducibility of the two wheels;
   `LMCACHE_USE_UPSTREAM_MP=1` with `lmcache_driven`; the reduced op set
   upstream documents for AVX2 hosts (read from source, not exercised);

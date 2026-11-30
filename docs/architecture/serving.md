@@ -16,20 +16,20 @@ share a process.
 | `torchvision-wheel` | torchvision for ROCm; `timm` pulls it in and `transformers` imports it at module scope |
 | `vllm` / `vllm-wheel` | The serving image and its wheel |
 | `lmcache` / `lmcache-wheel` | The multi-process cache runtime and its wheel |
+| `mori-wheel` | The MORI client, which the vLLM image installs |
 
 ```bash
-make push-serving              # nixl + cupy + torchvision + vllm + lmcache
+make push-serving              # nixl + cupy + torchvision + mori-wheel + vllm + lmcache
 make build-vllm                # just vLLM, single builder, no push
 make fetch-nixl-wheel          # pull a wheel artifact into ./dist
-make push-serving VLLM_REF=v0.31.0 NIXL_REF=v1.5.0
 ```
 
-!!! note "MORI is not in this group, on purpose"
-    `mori` builds from the same base and ships a UMBP buffer pool that
-    serving workloads can use, but it is a multi-process service of its
-    own rather than a layer in the vLLM image — see
-    [MORI and UMBP](mori.md). `make push-serving` does not build it;
-    `make push-mori` does.
+!!! note "The MORI pool is not in this group, on purpose"
+    The vLLM image carries the MORI *client*, so `mori-wheel` is in the
+    group. The `mori` image is the UMBP buffer pool itself, a
+    multi-process service of its own that nothing here builds `FROM` —
+    see [MORI and UMBP](mori.md). `make push-serving` does not build
+    it; `make push-mori` does.
 
 Every ref here is a release tag, never a branch: a moving ref would be
 served from the layer cache indefinitely once built, so an "update"
@@ -62,7 +62,7 @@ the build ones, and the Makefile reads `${NAME:-default}` out of it.
 
 | Variable | Default | What It Does |
 | --- | --- | --- |
-| `KV_TIER` | `cpu` | `cpu` = L1 only, `file` = L1 plus an L2 on disk |
+| `KV_TIER` | `cpu` | `cpu` = L1 only, `file` = L1 plus LMCache's own L2 on disk, `nixl-native`, `nixl-dynamic` and `nixl-store` = L1 plus NIXL's POSIX plugin through each of LMCache's three NIXL adapters |
 | `TRANSFER_MODE` | `lmcache_driven` | `auto`, `engine_driven` or `lmcache_driven` |
 | `HSA_IPC_LEGACY` | `1` | Required for cross-container HIP IPC |
 | `VLLM_DEV_MODE` | `0` | `1` exposes `/reset_prefix_cache`, which `serve-test` needs |
@@ -81,8 +81,8 @@ driving it from another machine needs the port off loopback. Narrow it
 again, or tunnel, if the host is not on a trusted network.
 
 With no GPU to hand, `serving/docker-compose.cpu.yml` is the same
-two-service shape and the same `KV_TIER` switch with every ROCm part
-removed — no devices, no NIXL — serving a small model on a CPU, with
+two-service shape and the `cpu` and `file` values of the `KV_TIER`
+switch with every ROCm part removed — no devices, no NIXL — serving a small model on a CPU, with
 its own defaults, not the ones above. `SERVE_DEVICE=cpu` points the
 `serve-*` rules above at that file on `GPU_HOST` instead of this one.
 See [CPU serving](cpu.md#on-the-serving-host).
@@ -124,19 +124,15 @@ reporting a generic engine error.
 ## Running The Images Directly
 
 ```bash
-# vLLM. AITER is installed but off by default.
+# vLLM. AITER is installed but off by default. The image inherits
+# `python` as its entrypoint, so name the CLI.
 docker run --rm --device /dev/kfd --device /dev/dri -p 8000:8000 \
-    -e VLLM_ROCM_USE_AITER=1 \
+    -e VLLM_ROCM_USE_AITER=1 --entrypoint vllm \
     snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/vllm:latest \
     serve Qwen/Qwen3-8B
 
-# LMCache's MP deployment: a controller holding the cluster-wide index,
-# and one or more cache servers holding the blocks. The image has no
-# default role — name the CLI you want.
-docker run --rm -p 9000:9000 \
-    snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/lmcache:latest \
-    lmcache_controller --host 0.0.0.0 --port 9000
-
+# LMCache's cache server, which holds the blocks. It is the image's
+# one role.
 docker run --rm --device /dev/kfd --device /dev/dri -p 5555:5555 \
     snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/lmcache:latest \
     lmcache server --host 0.0.0.0 --port 5555
@@ -146,9 +142,11 @@ docker run --rm --device /dev/kfd --device /dev/dri -p 5555:5555 \
     LMCache v0.5.7 restructured the package: the single-process engine
     moved to `lmcache.inprocess.v1.*`, the multiprocess stack took over
     `lmcache.v1.*`, and the standalone `lmcache_server` entry point was
-    dropped in favour of the `lmcache server` subcommand. Both roles are
-    argparse and take flags; `--transport` defaults to `zmq`, so pass
-    `--transport grpc` for the gRPC path.
+    dropped in favour of the `lmcache server` subcommand. v0.5.8
+    finished the job: `lmcache.inprocess` is gone and
+    `lmcache_controller` with it, so `lmcache server` is the only role
+    left. It is argparse and takes flags; `--transport` defaults to
+    `zmq`, so pass `--transport grpc` for the gRPC path.
 
 ## Two Upstream Constraints
 

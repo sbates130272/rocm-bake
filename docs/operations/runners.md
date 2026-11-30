@@ -28,7 +28,7 @@ runs-on:
 ```
 
 The trailing segments override image and instance size per job: one
-project serves the matrix.
+project serves every job.
 
 !!! note "Offline runners are the steady state"
     A CodeBuild runner exists for one job and goes `Offline` the moment
@@ -57,7 +57,7 @@ if: github.event.pull_request.head.repo.full_name == github.repository
 
 Worth having, not a boundary. `ci.yml` triggers on `pull_request`, not
 `pull_request_target`, so the file that runs for a fork PR is **the
-fork's copy**, and `.github/workflows/**` is inside its own `paths:`
+fork's copy**, and `.github/workflows/ci.yml` is inside its own `paths:`
 filter — a fork edits the condition out in the same PR that exploits
 it.
 
@@ -100,12 +100,16 @@ gh variable set NIGHTLY_ENABLED   --body true           # last
 ```
 
 `NIGHTLY_ENABLED` is the off switch and belongs last: unset it and the
-nightly's first job is skipped. `NIGHTLY_ARCHES` narrows the matrix, resolved
-most-specific-first: `workflow_dispatch` input, then the variable, then
-`ARCHES` in the Makefile.
+nightly's first job is skipped. `NIGHTLY_ARCHES` narrows a weeknight's
+run, resolved most-specific-first: `workflow_dispatch` input, then the
+variable, then `ARCHES` in the Makefile. `WEEKLY_ARCHES` does the same
+for Sunday's and is normally left unset.
 
-Start at one architecture: three simultaneous failures are three times
-the log for one cause and, at roughly $14 an arch, triple the bill.
+The workflows also read `SCCACHE_BUCKET`, which the setup script
+prints, and optionally `NIGHTLY_DOCKERHUB` and `SCCACHE_SECRET_ID`.
+
+Start at one architecture: four failures are four times the log for
+one cause, and four times the bill.
 
 ## The Nightly
 
@@ -114,8 +118,15 @@ architecture, each calling `.builders/nightly.sh` on a CodeBuild
 machine. A GitHub-hosted job collects the reports, comments on one
 `nightly`-labelled issue and publishes to
 [data/nightly/](https://sbates130272.github.io/rocm-bake/data/nightly/).
-It skips itself when `main` has not moved since the last successful
-scheduled run — an unchanged tree is a bill with no result.
+
+It is one workflow on two schedules. Monday to Saturday it builds the
+architectures in `NIGHTLY_ARCHES` and skips itself when `main` has not
+moved since the last successful scheduled run — an unchanged tree is a
+bill with no result. Sunday is the weekly: every architecture, whether
+or not `main` moved, then a publish job per architecture that calls
+`wheels-publish.yml`. The architectures are a chain of jobs joined by
+`needs` rather than a matrix, because the account queues one CodeBuild
+build at a time — see [Building on AWS](aws.md#the-weekly-build).
 
 `nightly.sh` is deliberately not `perfrun.sh`: a rented machine has no
 `balance.sh` over ssh, no `journalctl -u zot`, so it times bake
@@ -140,7 +151,7 @@ count is the failure mode to watch.
 Nothing on the machine survives the build. Two caches do.
 
 **The registry cache is what makes a warm build warm.** `rocm-bake.hcl`
-carries 39 `type=registry,mode=max` refs — every intermediate layer,
+carries a `type=registry,mode=max` ref for every target — every intermediate layer,
 not just the final image's — which the next night imports from ECR.
 Hence no `docker pull $REPO:nightly` plus `--cache-from`: a
 single-image cache does strictly less.
@@ -153,16 +164,19 @@ value counts as unset, so the same bake file serves the fleet.
 `LOCAL_DOCKER_LAYER_CACHE` is free and worth enabling, but rarely
 survives a 24-hour gap.
 The **S3 zip cache must not be used for layers**: `target-costs` totals
-17.6 GB per run, and shipping that around every build is the bottleneck
+about 21 GB per run, and shipping that around every build is the bottleneck
 the registry cache avoids.
 
-Two settings are not handled by the setup script.
-`nightly.sh --ensure-ecr` creates missing repositories first — ECR does
-not create one on push the way Zot does, and the failure lands at the
-end of a long build — so the role needs `ecr:CreateRepository`. And set
-**`REGISTRY_INSECURE=false`**: the bake file defaults it `true` for the
-fleet's plain-HTTP Zot, and left that way against ECR every cache
-export fails, hidden by `ignore-error=true`.
+Two settings used to be left to the operator and are now wired in.
+The workflow passes `nightly.sh --ensure-ecr`, which creates missing
+repositories first — ECR does not create one on push the way Zot does,
+and the failure lands at the end of a long build — and the setup
+script grants the role `ecr:CreateRepository` for it. And the workflow
+sets **`REGISTRY_INSECURE=false`**: the bake file defaults it `true`
+for the fleet's plain-HTTP Zot, and left that way against ECR every
+cache export fails, hidden by `ignore-error=true`.
 
-A full run is measured at **$13.94** for thirteen targets on one
-architecture, with zero cache errors. See [Building on AWS](aws.md).
+An early full run was measured at **$13.94** for thirteen targets on
+one architecture, with zero cache errors. The instance size and the
+target list have both changed since; what a run costs now is on
+[Building on AWS](aws.md#what-a-night-costs).

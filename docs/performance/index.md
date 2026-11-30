@@ -11,8 +11,8 @@ wheel at once, across all three nodes, with CPU, cache and registry
 traffic sampled throughout. It answers *what does a full cold build look
 like*, and its numbers are throughput under contention.
 
-A third lane, the [nightly on AWS](../operations/aws.md), times two bake
-invocations on one rented machine. Do not quote a number from any of
+A third lane, the [nightly on AWS](../operations/aws.md), times a warm
+bake on one rented machine, and a cold one only when asked. Do not quote a number from any of
 them as if it came from another.
 
 ## The Four Cache Conditions
@@ -96,8 +96,8 @@ object, and one where BuildKit skipped the step outright.
 Medians, keyed by target, builder, **architecture** and job count. Both
 architecture and job count are in the key because both are dominant
 variables: the same cold PyTorch is 6892 s at 5 jobs and 2342 s at 32,
-and vLLM's kernel prebuild is about 50 minutes on `gfx950` against hours
-on `gfx1201`. Cold on one architecture over hot on another is not a
+and AITER's kernel prebuild, when `PREBUILD_KERNELS` turns it on, is
+about 50 minutes on `gfx950` against hours on `gfx1201`. Cold on one architecture over hot on another is not a
 ratio. See [Methodology](methodology.md).
 
 ### Every Run

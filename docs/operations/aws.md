@@ -20,7 +20,7 @@ rest of the account, and what a night costs.
 | | |
 | --- | --- |
 | CodeBuild project | One runner project, EC2 compute, privileged |
-| ECR | 27 repositories — images plus their `*-cache` siblings |
+| ECR | 30 repositories — images plus their `*-cache` siblings |
 | S3 | `rocm-bake-sccache-<account>`, 30-day object expiry |
 | IAM | One service role, scoped to those two and nothing else |
 
@@ -109,13 +109,14 @@ Raising the quota to four would let the weekly finish in about an hour
 rather than four, at the same cost, and the chain could become a
 matrix again.
 
-!!! warning "Not yet measured"
-    No weekly run has happened. Each architecture's cost should be a
-    night's, from the table below — a few minutes when nothing moved,
-    about a dollar for a version bump — but three of the four have
-    never been built on this account at the current ROCm, so the first
-    run is three cold builds. The publish step runs on `small` and has
-    also never run; its sizing is an argument, not an observation.
+!!! note "It has run; its cost is not written down yet"
+    The weekly of 2026-11-29 built all four architectures and
+    published all four, as releases `wheels-10.2.0-<arch>-20261129`.
+    Each architecture's cost should be a night's, from the table below
+    — a few minutes when nothing moved, about a dollar for a version
+    bump — but no weekly's bill has been read back into this page. The
+    publish step runs on `small`, whose rate is still AWS's published
+    figure rather than an invoiced one.
 
 ### How A Pin Moves
 
@@ -131,8 +132,8 @@ The weekly is the last step of a loop that is otherwise two clicks.
 3. **Sunday**, the weekly builds `main` and publishes.
 4. **Monday**, `wheels-probe.yml` resolves every published index.
 
-`ROCM_VERSION`, `UCX_REF` and the BuildKit pin are reported and never
-moved automatically; `BUMP_HOLD` in `versioncheck.py` says why for
+`ROCM_VERSION`, `UCX_REF`, `SCCACHE_VERSION` and the BuildKit pin are
+reported and never moved automatically; `BUMP_HOLD` in `versioncheck.py` says why for
 each. `make version-bump` makes the same edit in a working tree.
 
 Two settings decide how much of step 1 is automatic. Opening a pull
@@ -152,11 +153,11 @@ $0.200. Every figure below that predates 2026-11-12 was measured on
 
 | Scenario | Cost | Basis |
 | --- | --- | --- |
-| warm, one arch | ~$2.70 | 34 min, xlarge rate, not yet invoiced |
+| warm, one arch | ~$2.70 | 34 min at the xlarge rate |
 | warm, one arch (2xlarge) | $6.76 | measured 2026-11-12 |
 | cold arch, first build | ~$4.34 | 54m24s gfx1151, xlarge rate |
 | cold arch, first build (2xlarge) | $10.88 | measured 2026-11-12 |
-| warm, three arches | ~$8 | 3× warm; arches are independent |
+| warm, four arches | ~$11 | 4× warm; arches are independent |
 
 The schedule is **warm-only** and gated on `main` having moved, so a
 quiet week bills nothing at all — 2026-11-08 and 11-09 both came to
@@ -169,11 +170,13 @@ with `-f run_cold=true`.
 exceeded CodeBuild on any day the gate skipped the build. See the
 lifecycle section above; the rules that bound it landed 2026-11-12.
 
-!!! warning "The xlarge rate is not yet invoice-confirmed"
-    $0.0798/min comes from the Price List API, not a bill. The nightly
-    report prints `(rate unverified)` next to the cost until it is
-    confirmed and moved into `VERIFIED` in `nightly.sh`. Check Cost
-    Explorer against a run before quoting these numbers.
+!!! note "The xlarge rate is invoice-confirmed; `small` is not"
+    $0.0798/min was the Price List figure, and Cost Explorer for
+    November to 2026-11-13 agrees to four places: $5.59 for 70.0
+    minutes. It is in `VERIFIED` in `nightly.sh`, as 2xlarge is. The
+    smaller sizes are still AWS's published figures, and `small` is
+    what the publish step runs on, so the report prints
+    `(rate unverified)` beside a cost computed from one of them.
 
 !!! note "Credential lifetime is the thing to watch"
     CodeBuild vends temporary credentials, and `nightly.sh` snapshots
@@ -192,8 +195,10 @@ specified and not built, for a measurable reason.
 `balance.sh` resolves the targets into nine waves. Using the per-target
 figures in
 [`target-costs`](https://github.com/sbates130272/rocm-bake/blob/main/.builders/target-costs),
-the total work is 9089 s and the sum of the wave maxima is 8835 s — a
-parallelism headroom of roughly **1.03×**. The chain runs
+the total work was 9089 s and the sum of the wave maxima 8835 s — a
+parallelism headroom of roughly **1.03×**. The table has grown since,
+to 11156 s with MORI, ATOM, torchvision and the two base images in it,
+and the waves have not been re-derived. The chain runs
 `pytorch-base` → `triton-wheel` → `pytorch-wheel` → `pytorch` → … →
 `vllm-wheel` → `vllm`, with two 2336 s targets in the middle of it. A
 second builder buys almost nothing, and three idle instances cost the
@@ -202,10 +207,10 @@ same whether they build or not.
 Fanning targets out also costs. On one machine `pytorch`'s inputs are
 already in the local BuildKit store when it starts; across machines
 that edge becomes a registry pull, and the cache rows in `target-costs`
-total ~17.6 GB per run.
+total ~21 GB per run.
 
-So the matrix axis is **architecture**, not target. `gfx950`, `gfx1201`
-and `gfx1250` share no edges and no ordering, which is where splitting
+So the axis is **architecture**, not target. `gfx950`, `gfx1201`,
+`gfx1151` and `gfx1250` share no edges and no ordering, which is where splitting
 the work actually buys something — and a CodeBuild job per architecture
 gets it without owning an instance.
 

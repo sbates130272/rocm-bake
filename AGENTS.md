@@ -58,6 +58,16 @@ The old asymmetry note said the node with the big GPU had the small
 RAM. That is no longer true, and nothing should be scheduled on the
 assumption that it is.
 
+**`gpu_node` is `snoc-think`, not `snoc-strix`.** `make gpu-test` and
+the serving targets land there by default. `snoc-gaming` has a gfx1201
+and no `gpu` capability, so it gets no GPU work.
+
+**`link_mbps` in the manifest is MB/s — bytes, despite the name.**
+3000 on the store host, 106 for `snoc-think`, 19 for `snoc-gaming`,
+re-measured 2026-11-27. The older 90 and 3.7 still turn up in prose;
+3.7 was five times pessimistic and is why export-heavy targets used to
+avoid `snoc-gaming`.
+
 ## Builds
 
 - **`rocm-bake.hcl` is the only source of versions.** No Dockerfile may
@@ -72,10 +82,36 @@ assumption that it is.
   (`make push-rocm-runtime`, `push-base`) or the measured run will
   silently use the old one.
 - **Memory, not cores, bounds the compiles.** Each Dockerfile derives
-  `MAX_JOBS` from `MemAvailable`. `Dockerfile.vllm` additionally holds
-  back `MEM_RESERVE_GB` because about 10 GB of its HIP compile arrives
-  in one burst whatever the job count. A 30 GB node has hung on this;
-  there was no OOM kill, the node thrashed and had to be reset.
+  `MAX_JOBS` from `MemAvailable` through one script,
+  `docker/max-jobs.sh <per_job_gb> [reserve_gb] [ceiling]`;
+  `check-contracts.py` fails if a Dockerfile grows its own copy of the
+  arithmetic. The reserve exists because about 10 GB of a HIP compile
+  arrives in one burst whatever the job count, and it is capped at a
+  quarter of the node so a small one is not priced out. The ceiling
+  exists because the reserve is subtractive: a big enough machine still
+  talks itself into an untested count. A 30 GB node has hung on this,
+  and so did a 48-core 91 GB runner at 45 jobs; neither was OOM-killed,
+  both thrashed until reset.
+- **`pytorch` is built from `pytorch-wheel`, not beside it.** It takes
+  its torch as a context from that target rather than compiling its
+  own. `lmcache`, `mori` and `vllm` are still sibling pairs with their
+  `-wheel` targets, two stages over one Dockerfile with the same
+  inputs. Prose that calls `pytorch`/`pytorch-wheel` siblings is old.
+- **The vLLM image installs the MORI client.** `vllm` and `vllm-wheel`
+  take `mori-wheel` as an input and `Dockerfile.vllm` asserts the
+  connector imports, so `mori-wheel` is in the `serving` group. The
+  `mori` image, the pool itself, is still in no serving group and
+  needs `make push-mori`.
+- **`atom` is published and deliberately not installed.**
+  `EXCLUDED_FROM_EXTRA` in `wheelindex.py` keeps it out of the
+  `rocm-torch` pins: with the plugin armed, vLLM 0.34.0 against ATOM
+  v0.1.10 dies in platform detection (measured 2026-11-27). The wheel
+  is in every per-card index for anyone who asks for it by name.
+- **LMCache has one role as of v0.5.8.** `lmcache_controller` and
+  `lmcache.inprocess` are gone; the image runs `lmcache server` and
+  nothing else. vLLM v0.34.0 also needs
+  `"lmcache.mp.use_vmm_api": false` in any hand-written
+  `--kv-transfer-config`, or it rejects the configuration at startup.
 - **Wheel images are `FROM scratch`.** They carry `/wheels` and, for
   `nixl-wheel`, `/nixl-dev`. They have no shell: inspect them by
   `COPY --from=` or by bind-mounting into another stage.
@@ -145,11 +181,18 @@ assumption that it is.
   this reason. Leave headroom, or restart the cache in the loop. It
   is not a reason to prefer either backend: the two measure the
   same.
-- **`/reset_prefix_cache` is 404 on vLLM 0.34.0 even with
-  `VLLM_DEV_MODE=1`.** So the LMCache-style "store then re-ask the
-  same engine" cache test silently measures VRAM instead. Prove a
-  second tier by restarting the engine against a surviving pool and
-  reading the connector's `operation="load"` counters.
+- **`VLLM_DEV_MODE` is this repo's name; vLLM reads
+  `VLLM_SERVER_DEV_MODE`.** The compose files map one to the other.
+  Set the compose name on a container started by hand and
+  `/reset_prefix_cache` is a 404, which is the likeliest explanation
+  of the 404 recorded during the MORI measurements of 2026-11-26 —
+  that harness did not go through compose. The endpoint does exist on
+  vLLM 0.34.0: `cpu-test.sh` fails outright on a 404 and the CPU lane
+  is green on it daily. The cause of that one 404 was never re-run, so
+  treat this as inference. Without the reset, a "store then re-ask the
+  same engine" test measures VRAM; the fallback is to restart the
+  engine against a surviving pool and read the connector's
+  `operation="load"` counters.
 - **A `manylinux` tag does not cover those libraries.**
   `auditwheel-rocm.sh` excludes every ROCm-only soname from the policy
   calculation as well as from vendoring, so a wheel can be
@@ -159,10 +202,13 @@ assumption that it is.
   wheel with 13 extensions, one offload bundle for the arch asked for,
   and both UMBP binaries resolving. Only one or two of the 140 compile
   requests are HIP, so there is very little arch-specific code to go
-  wrong. **This is a build result, not a runtime one** — nothing here
-  has executed MORI on a GPU, upstream still lists only MI300-class
-  hardware, and its RDMA paths want an IBGDA NIC this fleet lacks. No
-  build gate is needed; do not read that as support.
+  wrong. **This is a build result, not a runtime one.** What has run
+  on a card is narrow: on gfx1201, `make mori-serve-test` and one vLLM
+  round trip in which a second engine loaded back 80 blocks the first
+  had stored. The kernels and the EP paths have not been executed
+  anywhere here, upstream still lists only MI300-class hardware, and
+  its RDMA paths want an IBGDA NIC this fleet lacks. No build gate is
+  needed; do not read that as support.
 
 ## The registry (Zot, on snoc-strix)
 
@@ -198,6 +244,28 @@ assumption that it is.
 - **`wheels-publish`, `wheels-reindex`, `emu-publish` and
   `cpu-publish` write to the public site.** Same agreement as the
   fleet commands: propose, or run the `-dry` form.
+- **The nightly is one architecture; only the weekly is all four.**
+  Monday to Saturday builds `NIGHTLY_ARCHES`, a repository variable
+  currently `gfx1201`, and skips when `main` has not moved. Sunday
+  builds every architecture regardless and publishes. "One bake per
+  architecture each night" is the description that keeps coming back
+  and is wrong.
+- **`data/wheels/index.json` has two readers.** `wheelsite.py` writes
+  it; `wheels-probe.yml` reads `arch`, `rocm`, `path` and `alias`, and
+  the install selector on the docs site (`docs/javascripts/wheels.js`)
+  reads `builds`, `metapackages`, `python` and `versions` as well.
+  Change the shape and check both.
+- **The documented pip command fails under uv.** uv gives
+  `--extra-index-url` priority and takes a name from the first index
+  that has it, so it looks for `amd-aiter` on PyPI and reports the set
+  unsatisfiable. `--default-index https://pypi.org/simple --index
+  <ours>` resolves; a `pyproject.toml` also needs
+  `tool.uv.environments` limited to Linux x86-64. Measured with uv
+  0.13.10 on 2026-11-30.
+- **A bare `rocm-torch` installs nothing and exits 0.** Every pin sits
+  behind the `device-<arch>` extra. Omit it, or name another card's,
+  and pip installs a 1.6 kB metapackage, with only a warning in the
+  second case.
 - **The weekly is a cron string compared in two places.**
   `nightly.yml` decides it is Sunday by matching
   `github.event.schedule` against the literal `'17 2 * * 0'`. Change
@@ -220,6 +288,46 @@ assumption that it is.
   asserts the chain matches `ARCHES`. A matrix is still right for jobs
   on `instance-size:small`, whose quota is thirty.
 
+## The docs site
+
+- **`mkdocs build --site-dir` empties the directory first.** A local
+  preview that overlays `data/` from `gh-pages` loses it on every
+  rebuild; extract it again afterwards and re-run `wheelsite.py` if
+  the wheel pages are under test. `docs.yml` preserves `data/` for the
+  real deploy.
+- **Counts in prose go stale and nothing checks them.** Targets,
+  groups, variables and Dockerfiles were each written down in several
+  places with different numbers. Take them from
+  `docker buildx bake -f rocm-bake.hcl --print`, `grep -c` on the bake
+  file and `ls docker/Dockerfile.*`, or leave the number out.
+  `make version-scrub` covers only the two version tables.
+- **The Image Sizes page is published by hand, one file per
+  architecture.** `make image-publish PUSH=1` from a fleet node reads
+  Zot for `IMAGE_ARCH` and writes `data/images/<arch>.json` plus an
+  `index.json` the page's selector reads; `make arches-image-publish`
+  does every architecture. It used to be a single `data/images.json`
+  that each run overwrote, so publishing four in turn showed the last.
+  That file is still on `gh-pages` and is read only when there is no
+  index. No workflow does any of this.
+- **That page can only be as current as Zot, and Zot lags the AWS
+  lane.** The weekly publishes to ECR, not Zot. On 2026-11-30 Zot's
+  newest gfx1250 `vllm` was v0.33.0 on ROCm 10.1, three weeks after
+  the pins moved, because the fleet had not pushed that architecture
+  since.
+- **Push time cannot order `rocm-runtime` or `base` tags.** Both carry
+  `SOURCE_DATE_EPOCH` as their timestamp, so every tag of theirs
+  reports the same instant. `imagesizes.py` breaks the tie on the
+  numbers in the tag; before it did, the first tag listed won and the
+  page showed `rocm-runtime:10.1.0-full` beside a `pytorch` built on
+  10.2. Anything else that picks "newest" by created time has the same
+  trap. A repo never built for the architecture still falls back to a
+  `noarch` tag, which is how `runtime:2.14.1` appears on a gfx1250
+  page.
+- **A section title in the sidebar is a link only if its first page is
+  `index.md`.** Otherwise the theme draws it as a lighter label.
+  `docs/stylesheets/extra.css` evens out the colour; it does not make
+  the title clickable.
+
 ## Make macros
 
 - **The `bake` macro's recipe starts with `@echo … ; \`.** A shell
@@ -231,6 +339,13 @@ assumption that it is.
 
       $(call bake,vllm lmcache,--load,,DOCKER_HOST=ssh://$(GPU_HOST))
 
+- **`make -n` runs any recipe line that mentions `$(MAKE)`.** That is
+  GNU make's rule, and the `*-publish` recipes are one logical line
+  each with a `$(MAKE)` in the middle, so `make -n image-publish` is
+  not a dry run: it ran `ghpages.sh`, wrote into `dist/gh-pages` and
+  committed there (2026-11-30; nothing was pushed, because `PUSH` was
+  unset). Read the recipe instead, or use the target's own `-dry` form
+  where it has one.
 - **Recipes that end in `rm -rf` hide the exit status of what came
   before.** `wheel-index-check` cannot fail for this reason, which is
   how a wheel index that could not be installed shipped unnoticed.
