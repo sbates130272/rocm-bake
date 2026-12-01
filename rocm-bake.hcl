@@ -337,7 +337,7 @@ variable "TORCHVISION_REF" {
 # this pipeline is artifacts built against its own torch and its own
 # AITER. See docker/Dockerfile.atom for what it is and is not.
 #
-# v0.1.10 is the newest tag. Note that ATOM declares no `aiter`
+# v0.1.11 is the newest tag. Note that ATOM declares no `aiter`
 # dependency or version range at all, so nothing checks our
 # AITER_REF against what this tag expects — ATOM
 # dispatches into AITER per-op across 701 call sites, so a mismatch
@@ -345,15 +345,15 @@ variable "TORCHVISION_REF" {
 # deliberately: the import check in Dockerfile.atom is the first thing
 # that would catch a gross one.
 variable "ATOM_REF" {
-  default = "v0.1.10"
+  default = "v0.1.11"
 }
 
 # Which ATOM to build. Upstream by default; set it to a fork to build a
 # branch of ATOM without editing Dockerfile.atom.
 #
-# The reason a fork exists at all: ATOM v0.1.10's vLLM plugin still
+# The reason a fork exists at all: ATOM v0.1.11's vLLM plugin still
 # declares VLLM_COMMIT=db9527a4 / VLLM_VERSION=0.31.0 in
-# atom/plugin/vllm/vllm-version.env — unchanged from v0.1.9 — and this
+# atom/plugin/vllm/vllm-version.env — unchanged since v0.1.9 — and this
 # repo pins VLLM_REF=v0.34.0, three minor releases ahead. As of 0.33,
 # three symbols moved and one of them also changed arity; worse, all
 # seven functions ATOM monkeypatches onto

@@ -6,7 +6,7 @@ noticed when they moved apart.
 
 ## The problem, stated precisely
 
-`ATOM_REF = v0.1.10` declares its target vLLM in
+`ATOM_REF = v0.1.11` declares its target vLLM in
 `atom/plugin/vllm/vllm-version.env`:
 
 ```
@@ -14,8 +14,8 @@ VLLM_COMMIT=db9527a46873454610df6dbedf79a36d6bf1a7f6
 VLLM_VERSION=0.31.0
 ```
 
-`VLLM_REF = v0.34.0`. Three minor releases apart. (v0.1.10 left that file
-byte-identical to v0.1.9's, so the skew only widened.)
+`VLLM_REF = v0.34.0`. Three minor releases apart. (v0.1.10 and v0.1.11 each
+left that file byte-identical to v0.1.9's, so the skew only widened.)
 
 Everything measured below was measured against vLLM **v0.33.0**, when this
 repo pinned it. The pin has since moved to v0.34.0 and those symbol-level
@@ -28,7 +28,9 @@ plugin armed, vLLM 0.34.0 does not start. Platform detection dies in
 `atom/plugin/vllm/register.py:206` with `ImportError: cannot import
 name 'register_quantization_config'`. That is why the `atom` wheel is
 published in every per-card index and left out of what `rocm-torch`
-installs — see [Install Wheels](../wheels.md#what-rocm-torch-is).
+installs — see [Install Wheels](../wheels.md#what-rocm-torch-is). The pin
+has since moved to v0.1.11, which has not been re-measured; the exclusion
+stands until it is.
 
 Nothing catches that. There is no reference to `vllm.__version__` anywhere
 under ATOM's `atom/`, and ATOM's `pyproject.toml` declares no `vllm` dependency
