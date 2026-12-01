@@ -345,7 +345,7 @@ variable "TORCHVISION_REF" {
 # deliberately: the import check in Dockerfile.atom is the first thing
 # that would catch a gross one.
 variable "ATOM_REF" {
-  default = "v0.1.10"
+  default = "v0.1.11"
 }
 
 # Which ATOM to build. Upstream by default; set it to a fork to build a
