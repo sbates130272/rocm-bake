@@ -276,9 +276,21 @@ jobs:
       run_cold: ${{ inputs.run_cold || vars.NIGHTLY_COLD == 'true' }}
       push: ${{ !(github.event_name == 'workflow_dispatch' && !inputs.push) }}
 
+  gfx942:
+    needs: [arches, gfx1250]
+    if: >-
+      always() && needs.arches.result == 'success'
+      && contains(fromJson(needs.arches.outputs.list), 'gfx942')
+    uses: ./.github/workflows/nightly-build.yml
+    with:
+      arch: gfx942
+      targets: ${{ inputs.targets || '' }}
+      run_cold: ${{ inputs.run_cold || vars.NIGHTLY_COLD == 'true' }}
+      push: ${{ !(github.event_name == 'workflow_dispatch' && !inputs.push) }}
+
   report:
     name: Report
-    needs: [changed, arches, gfx950, gfx1201, gfx1151, gfx1250]
+    needs: [changed, arches, gfx950, gfx1201, gfx1151, gfx1250, gfx942]
     # always(): a nightly that reports only on success cannot be told
     # apart from one that never ran. The issue is the signal, so it
     # has to survive the failure it exists to describe.
@@ -457,7 +469,7 @@ jobs:
   # machine size and its permissions are written down.
   publish:
     name: Publish
-    needs: [changed, arches, gfx950, gfx1201, gfx1151, gfx1250, report]
+    needs: [changed, arches, gfx950, gfx1201, gfx1151, gfx1250, gfx942, report]
     if: >-
       always()
       && needs.changed.outputs.weekly == 'true'

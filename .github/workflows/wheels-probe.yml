@@ -74,7 +74,7 @@ jobs:
               # A site last published before index.json existed.
               found = [{"arch": a, "path": f"{a}/", "alias": None,
                         "rocm": "newest"}
-                       for a in ("gfx950", "gfx1201", "gfx1151", "gfx1250")]
+                       for a in ("gfx950", "gfx1201", "gfx1151", "gfx1250", "gfx942")]
           out = [{"arch": i["arch"], "rocm": i["rocm"],
                   "path": i["alias"] or i["path"]}
                  for i in found if i["arch"].startswith("gfx")]

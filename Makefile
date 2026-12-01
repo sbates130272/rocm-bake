@@ -1123,7 +1123,20 @@ _push-wheels: builder-ensure
 # builds producing two separately-tagged sets of artifacts. The fat
 # build is still available — set PYTORCH_ROCM_ARCH to the ";" form —
 # but it costs both compiles and ships every card the larger binary.
-ARCHES ?= gfx950 gfx1201 gfx1151 gfx1250
+#
+# gfx942 (MI300X/MI325X) is CDNA3, and like gfx1250 it is in the list
+# without being in the fleet — the builders cross-compile it. It was
+# added for the AMD Alola MI300X nodes, which had no index of their own
+# and so could not install these wheels at all.
+#
+# Being CDNA it takes the arch-derived defaults the CDNA parts already
+# get and needs no new conditional: ARCH_RDNA_TEST leaves IS_RDNA and
+# IS_RDNA4 false (no gfx12 substring), so no RDNA-only cmake option is
+# pulled in, and PREBUILD_KERNELS=2 — documented above as safe only on
+# CDNA — applies to it as it does to gfx950. AITER already builds here:
+# the upstream inventory quoted above is 18 of 21 modules on gfx942,
+# failing only on gfx1250.
+ARCHES ?= gfx950 gfx1201 gfx1151 gfx1250 gfx942
 
 # `make arches-push-all`, `make arches-build-pytorch`, `make
 # arches-push-wheels` — any target, once per arch. Sequential: the

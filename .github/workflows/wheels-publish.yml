@@ -38,7 +38,7 @@ on:
         description: 'Architecture to publish (one release per arch)'
         required: true
         type: choice
-        options: [gfx950, gfx1201, gfx1151, gfx1250]
+        options: [gfx950, gfx1201, gfx1151, gfx1250, gfx942]
       dry_run:
         description: 'Show what would happen, touch nothing'
         required: false
