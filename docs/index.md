@@ -16,7 +16,7 @@ else exists to make that build fast, repeatable and measurable.
 
 PyTorch from source against ROCm, with torchvision, Triton, AITER,
 ATOM, CuPy, NIXL, vLLM and LMCache on top, for `gfx950` (default),
-`gfx1201`, `gfx1151` and `gfx1250`. MORI builds alongside them as its
+`gfx1201`, `gfx1151`, `gfx1250` and `gfx942`. MORI builds alongside them as its
 own wheel and its own UMBP service image — see
 [MORI and UMBP](architecture/mori.md).
 

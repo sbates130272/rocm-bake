@@ -285,10 +285,12 @@ have, and it has not been tried.
 Upstream lists MI308X, MI300X, MI325X and MI355X as the supported
 hardware, and MORI's own fallback target list is
 `gfx942;gfx950;gfx1250` — all CDNA or CDNA-next. This fleet's `ARCHES`
-is `gfx950 gfx1201 gfx1151 gfx1250`, so two of the four are RDNA and
-are not among the architectures upstream claims.
+is `gfx950 gfx1201 gfx1151 gfx1250 gfx942`, so two of the five are RDNA and
+are not among the architectures upstream claims. `gfx942` is: it is
+MI300X/MI325X, named in both lists above, so it is the one arch here
+that needs no such caveat.
 
-The target is built for all four anyway. That is deliberate: the
+The target is built for all five anyway. That is deliberate: the
 alternative is gating it on an assumption, and a failed RDNA build is a
 measurement where the assumption is not. **If a gfx1201 or gfx1151
 build fails, record what it did in `docker/Dockerfile.mori` and gate it

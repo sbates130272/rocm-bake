@@ -148,18 +148,29 @@ def cost_cache(summary):
 # reached the site.
 #
 # Slot 4 is the violet perfreport.py already carries as its fourth
-# fallback. The four pass the palette validator on both surfaces; the
-# aqua is under 3:1 against white, which the table under the chart
-# relieves. An architecture not listed here takes the next unused slot
-# and then a neutral grey: an unknown name is a reason to draw the bar
-# plainly, never a reason to lose the report.
-VIOLET, NEUTRAL = "#9456c9", "#8b949e"
+# fallback. Slot 5, for gfx942, is NOT that file's fifth (#c9a227):
+# the validator fails it on the dark surface, lightness 0.728 against
+# a band of 0.48-0.70. #e24d8b was the one candidate of four that
+# passed both surfaces without adding a second colour under 3:1 on
+# white or reading as a failure state the way a red would.
+#
+# All five pass the validator on both surfaces. The aqua remains the
+# only colour under 3:1 against white, which the table under the chart
+# relieves.
+#
+# An architecture not listed here takes the next unused slot and then a
+# neutral grey: an unknown name is a reason to draw the bar plainly,
+# never a reason to lose the report. Grey is for an architecture nobody
+# planned for, so anything in ARCHES belongs in this table -- gfx942
+# spent a day reaching grey on a five-arch chart and blue on its own,
+# which is the drift the table exists to stop.
+VIOLET, MAGENTA, NEUTRAL = "#9456c9", "#e24d8b", "#8b949e"
 ARCH_COLOURS = {"gfx1201": BLUE, "gfx1151": ORANGE,
-                "gfx1250": GREEN, "gfx950": VIOLET}
+                "gfx1250": GREEN, "gfx950": VIOLET, "gfx942": MAGENTA}
 
 
 def arch_colours(arches):
-    spare = [c for c in (BLUE, ORANGE, GREEN, VIOLET)
+    spare = [c for c in (BLUE, ORANGE, GREEN, VIOLET, MAGENTA)
              if c not in {ARCH_COLOURS[a] for a in arches if a in ARCH_COLOURS}]
     out = {}
     for a in arches:

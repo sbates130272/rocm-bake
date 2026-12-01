@@ -28,7 +28,7 @@ pip install \
   "rocm-torch[device-gfx950]"
 ```
 
-Substitute `gfx1201`, `gfx1151` or `gfx1250` for another card. It needs
+Substitute `gfx1201`, `gfx1151`, `gfx1250` or `gfx942` for another card. It needs
 the matching ROCm on the host and Python 3.14. uv wants the two index
 flags the other way round; [Install Wheels][wheels] has a selector that
 writes the command for your card, ROCm version and installer, and
@@ -90,7 +90,7 @@ That table is generated from `rocm-bake.hcl` by `make version-scrub`, and
 CI fails if it drifts. Triton is pinned to a commit (`TRITON_REF`) as well
 as a version; `RUST_VERSION` and `SCCACHE_VERSION` are toolchain pins and
 live in [the bake variables reference][vars]. Built for `gfx950` (default),
-`gfx1201`, `gfx1151` and `gfx1250` — plus two arch-free lanes that need no GPU at
+`gfx1201`, `gfx1151`, `gfx1250` and `gfx942` — plus two arch-free lanes that need no GPU at
 all, which is how the serving stack gets tested in CI: [emulated
 serving][emu] for timing without tokens, and [CPU serving][cpu] for
 tokens without timing.
