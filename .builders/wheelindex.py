@@ -91,9 +91,9 @@ METAPACKAGE = "rocm-torch"
 # does NOT pull in.
 #
 # atom registers a vLLM V1 platform plugin through an entry point, so
-# merely being installed changes how vLLM starts. At this repo's pins
-# it does not merely change it, it stops it: vLLM 0.34.0 against ATOM
-# v0.1.10 dies during platform detection with
+# merely being installed changes how vLLM starts. At the pins of the
+# time it did not merely change it, it stopped it: vLLM 0.34.0 against
+# ATOM v0.1.10 dies during platform detection with
 #
 #   atom/plugin/vllm/register.py:206
 #   ImportError: cannot import name 'register_quantization_config'
@@ -102,7 +102,8 @@ METAPACKAGE = "rocm-torch"
 # measured 2026-11-27 by installing rocm-torch[device-gfx1201] from the
 # published index on snoc-thinkstation. docs/architecture/atom-vllm-skew.md
 # has the version arithmetic and already warned that "pip installs any
-# pairing happily"; this is what stops it doing so.
+# pairing happily"; this is what stops it doing so. The pin has since
+# moved to v0.1.11 and has not been re-measured, so the exclusion stays.
 #
 # No image in this repo ships that pairing either: the vllm image does
 # not install atom at all, and atom-vllm sets ATOM_DISABLE_VLLM_PLUGIN=1

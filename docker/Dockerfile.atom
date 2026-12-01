@@ -53,7 +53,7 @@ ARG PYTORCH_IMAGE=snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/pytorch:late
 
 FROM ${PYTORCH_IMAGE} AS builder
 
-ARG ATOM_REF=v0.1.10
+ARG ATOM_REF=v0.1.11
 ARG ATOM_REPO=https://github.com/ROCm/ATOM.git
 ARG PYTORCH_ROCM_ARCH=gfx950
 ARG ROCM_VERSION

@@ -105,8 +105,10 @@ avoid `snoc-gaming`.
 - **`atom` is published and deliberately not installed.**
   `EXCLUDED_FROM_EXTRA` in `wheelindex.py` keeps it out of the
   `rocm-torch` pins: with the plugin armed, vLLM 0.34.0 against ATOM
-  v0.1.10 dies in platform detection (measured 2026-11-27). The wheel
-  is in every per-card index for anyone who asks for it by name.
+  v0.1.10 dies in platform detection (measured 2026-11-27). The pin is
+  now v0.1.11, which still declares VLLM_VERSION=0.31.0 and has not
+  been re-measured. The wheel is in every per-card index for anyone who
+  asks for it by name.
 - **LMCache has one role as of v0.5.8.** `lmcache_controller` and
   `lmcache.inprocess` are gone; the image runs `lmcache server` and
   nothing else. vLLM v0.34.0 also needs
