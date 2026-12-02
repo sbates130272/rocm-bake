@@ -315,8 +315,16 @@ variable "RUN_ID" {
   default = "dev"
 }
 
+# v0.1.30.post1 is a packaging release over v0.1.30, and the part that
+# reaches this build is the FlyDSL pin: 0.5.1 -> 0.5.3 in
+# pyproject.toml, which is where Dockerfile.aiter reads the build
+# requirements from. Its two commits are coupled — aot_cache.py drops
+# its llvm-objcopy stripping step only because 0.5.3 builds the
+# embedded AOT runtime with -g0 — so neither can be taken alone. The
+# third change adds the hipccl include path to the runtime JIT, which
+# PREBUILD_KERNELS does not cover.
 variable "AITER_REF" {
-  default = "v0.1.30"
+  default = "v0.1.30.post1"
 }
 
 # torchvision, built from source because PyPI publishes it only as a
