@@ -24,7 +24,7 @@ FROM ${LMCACHE_WHEEL_IMAGE} AS lmcachewheels
 FROM ${MANYLINUX_IMAGE} AS builder
 
 ARG PYTHON_VERSION
-ARG VLLM_REF=v0.34.0
+ARG VLLM_REF=v0.34.1rc0
 ARG PYTORCH_VERSION
 ARG MAX_JOBS=
 # The largest single cc1plus measured was 2.7GB (csrc/cpu/cpu_attn.cpp,
@@ -352,6 +352,7 @@ p.import_kernels();\
 torch.ops._C.silu_and_mul;\
 from vllm.distributed.kv_transfer.kv_connector.v1 import lmcache_mp_connector;\
 from lmcache.integration.vllm.lmcache_mp_connector import LMCacheMPConnector;\
+import lmcache.v1.client.transport.grpc_impl.client;\
 print('vLLM', md.version('vllm'), '—', type(p).__name__, '— torch', torch.__version__)" && \
     python -c "\
 import os, torch, vllm;\

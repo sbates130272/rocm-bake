@@ -146,7 +146,8 @@ docker run --rm --device /dev/kfd --device /dev/dri -p 5555:5555 \
     finished the job: `lmcache.inprocess` is gone and
     `lmcache_controller` with it, so `lmcache server` is the only role
     left. It is argparse and takes flags; `--transport` defaults to
-    `zmq`, so pass `--transport grpc` for the gRPC path.
+    `grpc` as of v0.5.9, where `zmq` is deprecated; the compose files
+    pass `--transport grpc` and a `grpc://` connector host.
 
 ## Two Upstream Constraints
 

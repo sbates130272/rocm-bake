@@ -53,7 +53,7 @@ services:
           --host 0.0.0.0 --port 5555 \
           --l1-size-gb "$${L1_SIZE_GB}" \
           --chunk-size "$${CHUNK_SIZE}" \
-          --transport zmq \
+          --transport grpc \
           --supported-transfer-mode "$${TRANSFER_MODE}" \
           --eviction-policy LRU \
           $${L2_ARGS}
@@ -68,9 +68,10 @@ services:
       # shared-memory IPC path rather than avoiding it. It moves vLLM's
       # whole KV cache into /dev/shm, so SHM_SIZE must exceed
       # KV_CACHE_GB. engine_driven is what LMCache itself picks for a
-      # CPU engine: blocks go inline over the ZMQ socket, no shared
+      # CPU engine: blocks go inline over the request socket, no shared
       # memory, about ten times slower per transfer (0.19 s against
-      # 0.015 s for 1280 tokens).
+      # 0.015 s for 1280 tokens, measured over ZMQ before the move to
+      # gRPC and not re-measured).
       TRANSFER_MODE: ${TRANSFER_MODE:-lmcache_driven}
       L1_SIZE_GB: ${L1_SIZE_GB:-1}
       CHUNK_SIZE: ${CHUNK_SIZE:-256}
@@ -135,7 +136,7 @@ services:
         # which on this lane is the /dev/shm segment lmcache_driven
         # already moves it into.
         if [ "$${KV_OFFLOAD}" = "1" ]; then
-          KV_ARGS='--kv-transfer-config {"kv_connector":"LMCacheMPConnector","kv_role":"kv_both","kv_connector_extra_config":{"lmcache.mp.host":"tcp://lmcache","lmcache.mp.port":5555,"lmcache.mp.use_vmm_api":false}}'
+          KV_ARGS='--kv-transfer-config {"kv_connector":"LMCacheMPConnector","kv_role":"kv_both","kv_connector_extra_config":{"lmcache.mp.host":"grpc://lmcache","lmcache.mp.port":5555,"lmcache.mp.use_vmm_api":false}}'
         else
           KV_ARGS=''
         fi

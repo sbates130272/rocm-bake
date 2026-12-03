@@ -198,7 +198,7 @@ RUN set -eu; \
 # ─── Builder ─────────────────────────────────────────────────────
 FROM deps AS builder
 
-ARG VLLM_REF=v0.34.0
+ARG VLLM_REF=v0.34.1rc0
 ARG SCCACHE_WEBDAV_ENDPOINT=http://snoc-strix.fold-leaffish.ts.net:8081
 # Key namespace within the shared store, and a unix socket rather than a
 # TCP port — the builders run with --driver-opt network=host, so a fixed
@@ -477,7 +477,7 @@ RUN ls -la /wheels/
 # the wheel by an order of magnitude.
 FROM deps AS final
 
-ARG VLLM_REF=v0.34.0
+ARG VLLM_REF=v0.34.1rc0
 ARG PYTORCH_ROCM_ARCH
 ARG ROCM_VERSION
 
@@ -561,13 +561,27 @@ RUN --mount=type=bind,from=builder,source=/wheels,target=/w/vllm \
 # has the connector spawn LMCache's server inside this container, and
 # the server's requirements are what was left out.
 #
+# rocm-bindings-hip is the third named package and the only one from
+# LMCache's requirements/rocm_core.txt. It is what the connector's VMM
+# path (lmcache.mp.use_vmm_api) calls to export each KV chunk as an fd:
+# hip-python's bindings to hipMemExportToShareableHandle and friends,
+# the ROCm counterpart of cuda-bindings. The LMCache image
+# has it from that file; this one would not, because of --no-deps. PyPI
+# carries only a ROCm 10.0 build (10.0.0.0.1.x, abi3), which loads
+# libamdhip64 at run time: in the LMCache image on ROCm 10.2 it imports
+# and hipRuntimeGetVersion answers. Importing it is all that is proven.
+#
 # --no-deps on the wheel, as before, so pip does not put LMCache's
 # server requirement set on top of vLLM's.
 RUN --mount=type=bind,from=lmcachewheels,source=/wheels,target=/w/lmcache \
-    pip install --no-cache-dir sortedcontainers cryptography && \
+    pip install --no-cache-dir sortedcontainers cryptography rocm-bindings-hip && \
     pip install --no-cache-dir --no-deps \
         /w/lmcache/*.whl && \
     python -c "import lmcache; print('LMCache', lmcache.__version__)" && \
+    python -c "\
+import importlib.metadata as md;\
+import lmcache.v1.platform.devices.rocm.vmm_bindings;\
+print('rocm-bindings-hip', md.version('rocm-bindings-hip'), '— LMCache ROCm VMM bindings import OK')" && \
     python -c "import torch; assert torch.version.hip, 'torch lost its HIP build'"
 
 # What the section above relies on, asserted. The first is the one that
@@ -605,8 +619,9 @@ bad = [a.__module__ for a in (c.LMCacheMPSchedulerAdapter, c.LMCacheMPWorkerAdap
 assert not bad, f'LMCache fell back to adapters from {bad}';\
 print('vllm LMCacheMPConnector ->', got.__module__)" && \
     python -c "\
-import lmcache.v1.client.transport.zmq_impl.client;\
-import lmcache.v1.client.transport.zmq_impl.mq_client;\
+import lmcache.v1.client.transport.grpc_impl.client;\
+from lmcache.v1.transport.grpc.descriptors import get_service_bindings;\
+assert get_service_bindings(), 'no gRPC service bindings in the LMCache wheel';\
 import lmcache.v1.transport.auth;\
 import lmcache.v1.platform.devices.rocm;\
 import lmcache.v1.platform.devices.cuda.device_ops;\

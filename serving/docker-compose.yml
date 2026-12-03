@@ -23,7 +23,7 @@
 # ───────
 # Everything runs on an internal bridge. Only vllm publishes a port,
 # and only 8000, the OpenAI-compatible endpoint used to drive load.
-# LMCache's ZMQ request channel (5555) and its control/health API
+# LMCache's gRPC request channel (5555) and its control/health API
 # (9000) are reachable from vllm by service name and from nowhere else
 # — they are not published to the host. To inspect them, go through the
 # network rather than opening a hole:
@@ -183,7 +183,7 @@ services:
           --host 0.0.0.0 --port 5555 \
           --l1-size-gb "$${L1_SIZE_GB}" \
           --chunk-size "$${CHUNK_SIZE}" \
-          --transport zmq \
+          --transport grpc \
           --supported-transfer-mode "$${TRANSFER_MODE}" \
           --eviction-policy LRU \
           $${L2_ARGS}
@@ -307,37 +307,64 @@ services:
         # lmcache service still starts and sits idle, which costs a
         # little RAM and is worth it for a comparable baseline.
         if [ "$${KV_OFFLOAD}" = "1" ]; then
-          # lmcache.mp.use_vmm_api=false is required from LMCache
-          # v0.5.8rc1 on vLLM v0.34.0, and without it the engine does
-          # not start at all.
+          # lmcache.mp.use_vmm_api is always written, from USE_VMM_API,
+          # because leaving it out is not neutral: LMCache #6499 made
+          # fd-exported (VMM) KV memory what the connector declares when
+          # the key is absent.
           #
-          # LMCache #6499 made fd-exported (VMM) KV memory the default,
-          # so the connector now answers EXPORTS_FD when vLLM asks how
-          # it reaches device memory. v0.34.0 refuses that on ROCm —
-          # _resolve_extensible_kv_cache, `is_rocm() and
-          # kv_cache_access.needs_single_chunk()` — and raises a
-          # ValidationError on VllmConfig before serving anything:
+          # false is the default and the longer-measured path. The
+          # connector answers LEGACY_IPC when vLLM asks how it reaches
+          # device memory, and the KV cache is shared through HIP IPC
+          # handles, which is what HSA_ENABLE_IPC_MODE_LEGACY=1 above is
+          # for.
           #
-          #   enable_extensible_kv_cache: a KV connector ... imports the
-          #   KV cache through POSIX file descriptors, which needs it,
-          #   but on ROCm, UCX and RDMA cannot yet register
-          #   driver-mapped memory
+          # true makes the connector answer EXPORTS_FD: vLLM turns its
+          # extensible KV cache on, and each
+          # chunk crosses as a POSIX fd over
+          # /dev/shm/lmcache_fd_5555.sock, which the two containers
+          # share through the IPC namespace. It needs three things, and
+          # all three are recent:
           #
-          # False makes it answer LEGACY_IPC instead, which is what this
-          # stack already does: HSA_ENABLE_IPC_MODE_LEGACY=1 above is
-          # the only mode that works cross-container here. Tracked as
-          # LMCache #6620; the ROCm VMM path (LMCache #6626, vLLM
-          # #67577) is in neither pinned tag.
+          #   vLLM #67577     v0.34.0 refused EXPORTS_FD on ROCm with
+          #                   "on ROCm, UCX and RDMA cannot yet register
+          #                   driver-mapped memory", raised on VllmConfig
+          #                   before serving anything. First tag with
+          #                   the fix is v0.34.1rc0.
+          #   LMCache #6626   the ROCm import side, in v0.5.8 and later.
+          #   rocm-bindings-hip in BOTH images. The LMCache image gets
+          #                   it from requirements/rocm_core.txt; the
+          #                   vLLM image installs LMCache --no-deps, so
+          #                   Dockerfile.vllm names it.
           #
-          # Caching works with it: `make serve-test` on snoc-think,
-          # gfx1201, is 5/5 — "LMCache stored (1) and served (2)", tiers
-          # (5 L1, 0 L2). Any hand-written --kv-transfer-config needs
-          # the key too.
-          KV_ARGS='--disable-hybrid-kv-cache-manager --kv-transfer-config {"kv_connector":"LMCacheMPConnector","kv_role":"kv_both","kv_connector_extra_config":{"lmcache.mp.host":"tcp://lmcache","lmcache.mp.port":5555,"lmcache.mp.use_vmm_api":false}}'
+          # Measured 2026-12-03 on snoc-think, gfx1201, vLLM v0.34.1rc0
+          # and LMCache v0.5.9 over gRPC, Qwen2.5-3B at GPU_UTIL=0.70
+          # with --enforce-eager, `make serve-test`:
+          #
+          #   false, legacy=1                  5/5  cold 0.549s warm 0.067s
+          #   true,  legacy=1                  5/5  cold 0.515s warm 0.063s
+          #   true,  legacy=0                  3/5  nothing stored
+          #   true,  legacy=0, engine_driven   4/5  inconclusive
+          #
+          # So VMM works here and does not retire HSA_IPC_LEGACY=1. With
+          # legacy=0 the KV cache itself registers, which is the step
+          # that used to kill the server, but every lmcache_driven store
+          # then dies importing the engine's event:
+          # Event.from_ipc_handle raises hipErrorInvalidValue. The
+          # memory goes by fd; the events still go by HIP IPC handle.
+          # The engine_driven row is not evidence either way:
+          # serve-test reads lmcache_driven's log lines, that mode
+          # prints none of them, and vLLM's own prefix cache recorded
+          # hits in that run. One run each; upstream's own validation
+          # of this path is gfx950 only.
+          case "$${USE_VMM_API}" in
+            true|false) ;;
+            *) echo "vllm: USE_VMM_API must be true or false, got '$${USE_VMM_API}'" >&2; exit 2 ;;
+          esac
+          KV_ARGS='--disable-hybrid-kv-cache-manager --kv-transfer-config {"kv_connector":"LMCacheMPConnector","kv_role":"kv_both","kv_connector_extra_config":{"lmcache.mp.host":"grpc://lmcache","lmcache.mp.port":5555,"lmcache.mp.use_vmm_api":'"$${USE_VMM_API}"'}}'
         else
           KV_ARGS=''
         fi
-        echo "vllm: model=$${MODEL} kv_offload=$${KV_OFFLOAD}"
+        echo "vllm: model=$${MODEL} kv_offload=$${KV_OFFLOAD} use_vmm_api=$${USE_VMM_API}"
         exec vllm serve "$${MODEL}" \
           --host 0.0.0.0 --port 8000 \
           --max-model-len "$${MAX_MODEL_LEN}" \
@@ -348,6 +375,9 @@ services:
       # 1 wires up the LMCacheMPConnector; 0 serves without KV offload
       # for a baseline. See the note in the command above.
       KV_OFFLOAD: ${KV_OFFLOAD:-1}
+      # JSON true or false, written into lmcache.mp.use_vmm_api. See
+      # the note in the command above before setting it to true.
+      USE_VMM_API: ${USE_VMM_API:-false}
       MODEL: ${MODEL:-Qwen/Qwen2.5-3B-Instruct}
       MAX_MODEL_LEN: ${MAX_MODEL_LEN:-8192}
       GPU_UTIL: ${GPU_UTIL:-0.90}

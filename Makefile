@@ -2316,7 +2316,7 @@ compose_default = $(shell sed -n 's/.*$${$(1):-\([^}]*\)}.*/\1/p' $(COMPOSE_FILE
 # One list per device: each compose file is offered the knobs it reads
 # and no others.
 COMPOSE_KNOBS_rocm := TRANSFER_MODE KV_TIER VLLM_DEV_MODE HSA_IPC_LEGACY \
-                      L1_SIZE_GB CHUNK_SIZE MAX_MODEL_LEN GPU_UTIL \
+                      USE_VMM_API L1_SIZE_GB CHUNK_SIZE MAX_MODEL_LEN GPU_UTIL \
                       KV_STORE HF_CACHE VLLM_EXTRA_ARGS \
                       TORCH_BLAS_PREFER_HIPBLASLT PULL_POLICY
 COMPOSE_KNOBS_cpu  := TRANSFER_MODE KV_TIER VLLM_DEV_MODE \
@@ -2433,11 +2433,15 @@ endif
 #                   compose file, which decides whether the two
 #                   containers can share KV memory at all.
 #   HSA_IPC_LEGACY  that setting, surfaced as a variable
-#   VLLM_DEV_MODE   1 exposes /reset_prefix_cache, which serve-test
+#   USE_VMM_API     true | false, written into lmcache.mp.use_vmm_api.
+#                   true shares the KV cache as fds, not HIP IPC
+#                   handles; it still needs HSA_IPC_LEGACY=1
+#   VLLM_DEV_MODE  1 exposes /reset_prefix_cache, which serve-test
 #                   needs to tell LMCache's cache from vLLM's own
 #   L1_SIZE_GB CHUNK_SIZE MAX_MODEL_LEN GPU_UTIL
 #
-# SERVE_DEVICE=cpu has no HSA_IPC_LEGACY and no GPU_UTIL, and adds:
+# SERVE_DEVICE=cpu has no HSA_IPC_LEGACY, no USE_VMM_API and no
+# GPU_UTIL, and adds:
 #
 #   KV_CACHE_GB     vLLM's KV cache, GiB. SHM_SIZE must exceed it under
 #                   lmcache_driven, which moves that cache into /dev/shm
@@ -2892,6 +2896,8 @@ endif
 ifneq ($(SERVE_DEVICE),cpu)
 	@printf '  $(C_CYAN)%-24s$(C_OFF) %s\n' HSA_IPC_LEGACY \
 		"$(or $(HSA_IPC_LEGACY),$(call compose_default,HSA_IPC_LEGACY))  (1 required for cross-container HIP IPC)  (compose)"
+	@printf '  $(C_CYAN)%-24s$(C_OFF) %s\n' USE_VMM_API \
+		"$(or $(USE_VMM_API),$(call compose_default,USE_VMM_API))  (true shares the KV cache as fds; keep HSA_IPC_LEGACY=1)  (compose)"
 endif
 	@printf '  $(C_CYAN)%-24s$(C_OFF) %s\n' VLLM_DEV_MODE \
 		"$(or $(VLLM_DEV_MODE),$(call compose_default,VLLM_DEV_MODE))  (1 exposes /reset_prefix_cache for serve-test)  (compose)"
