@@ -36,10 +36,38 @@ submission or the previous batch's completion:
 
 Submission is stamped at model_executor.execute_model; completion is
 observed when the engine returns from waiting on that batch's result.
-vLLM brackets exactly that wait with capture_iteration_details(
+
+WHERE THAT WAIT IS HOOKED depends on the vLLM, and there are two.
+
+Up to v0.34.0 vLLM bracketed the wait with capture_iteration_details(
 scheduler_output), called with the batch that was popped, in both
-step() and step_with_batch_queue() — which is why that one method is
-the wrap point, and why the selftest asserts both callers still use it.
+step() and step_with_batch_queue(). That one method was the wrap
+point, and it handed over the batch.
+
+v0.34.1rc0 deleted it — _untimed_iteration_details replaces it and
+times nothing — which leaves _wait_for_output(future) as the only
+thing around the wait. It is given the future and not the batch, so
+the batch has to be recovered from the future, and the future is not
+always execute_model's:
+
+    step()                    waits on execute_model's future; when
+                              that yields None the tokens are sampled
+                              by a blocking sample_tokens() straight
+                              after, and that is when the device is
+                              done.
+    step_with_batch_queue()   waits on sample_tokens(non_block=True)'s
+                              future for a batch that executed, and on
+                              execute_model's own for one that did not.
+
+So both executor calls are wrapped and each future they return is
+filed against its batch. sample_tokens takes no batch: it samples the
+one most recently executed, which is the worker's own contract (vLLM:
+"Workers need a deferred step's sample_tokens() before the next
+step"), and that is the assumption this half rests on. The selftest
+asserts the shape of both callers on whichever hook is in use.
+
+capture_iteration_details is preferred where it exists, so nothing
+changes for a vLLM that still has it.
 
 So a sample is completion-to-completion device time, not upstream's
 whole-step wall time. Packs captured here are not measured the same
@@ -63,6 +91,10 @@ from contextlib import contextmanager
 
 _TRUE = ("1", "true", "yes")
 _MARK = "_rocm_bake_emu_capture_patched"
+# Which of the two wrap points this EngineCore was patched at.
+_HOOK = "_rocm_bake_emu_capture_hook"
+HOOK_ITERATION_DETAILS = "capture_iteration_details"
+HOOK_WAIT_FOR_OUTPUT = "_wait_for_output"
 
 TRACE_ENV = "VLLM_EMULATOR_TRACE_STEP_CYCLE"
 OUTPUT_ENV = "VLLM_EMULATOR_STEP_TRACE_OUTPUT"
@@ -94,7 +126,7 @@ class StepTracer:
         self.header_written = False
         self._last_flush = time.monotonic()
 
-    def write_header(self, vllm_config) -> None:
+    def write_header(self, vllm_config, hook: str | None = None) -> None:
         if self.header_written:
             return
         header: dict = {"_header": True}
@@ -156,6 +188,7 @@ class StepTracer:
         header["capture"] = {
             "tool": "vllm_emu_shim._capture",
             "latency_definition": LATENCY_DEFINITION,
+            "hook": hook,
             "vllm_version": _dist_version("vllm"),
             "started_unix": round(time.time(), 3),
         }
@@ -256,6 +289,50 @@ class _State:
         # exactly as long as the entry is needed.
         self.submitted: dict[int, float] = {}
         self.last_completion = 0.0
+        # The three below serve the _wait_for_output hook only.
+        #
+        # id(future) -> (future, scheduler_output). The future is held
+        # as well as named so that its id cannot be reused by another
+        # while the entry stands.
+        self.futures: dict[int, tuple[object, object]] = {}
+        # The batch most recently handed to execute_model, which is the
+        # one a following sample_tokens() samples.
+        self.last_submitted = None
+        # A batch whose wait returned None in step(): its sampling is
+        # the blocking sample_tokens() that follows.
+        self.awaiting_sample = None
+
+
+def _remember(state: _State, future, scheduler_output) -> None:
+    """File a future against the batch it will resolve."""
+    if scheduler_output is None or not hasattr(future, "result"):
+        return
+    state.futures[id(future)] = (future, scheduler_output)
+    # Bounded for the same reason `submitted` is: an entry goes when
+    # its wait returns, so a pile of them means steps are raising.
+    while len(state.futures) > 64:
+        del state.futures[next(iter(state.futures))]
+
+
+def _record_completion(state: _State, scheduler_output) -> None:
+    """The wait on this batch returned cleanly: one sample."""
+    done = time.perf_counter()
+    submit = state.submitted.pop(id(scheduler_output), None)
+    try:
+        # Zero-token outputs pass through here too — empty schedules
+        # and DP dummy iterations. They did no device work, and the
+        # builder would file one as a decode step at concurrency 1.
+        if (submit is None
+                or scheduler_output.total_num_scheduled_tokens <= 0):
+            return
+        start = max(submit, state.last_completion)
+        state.tracer.record((done - start) * 1e6,
+                            *batch_shape(scheduler_output))
+    except Exception as exc:  # noqa: BLE001
+        print(f"[vllm-emu-capture] step not recorded: {exc}")
+    finally:
+        if submit is not None:
+            state.last_completion = done
 
 
 def _state_of(core) -> _State | None:
@@ -270,7 +347,7 @@ def _state_of(core) -> _State | None:
         return state
     try:
         tracer = StepTracer(os.environ.get(OUTPUT_ENV) or DEFAULT_OUTPUT)
-        tracer.write_header(core.vllm_config)
+        tracer.write_header(core.vllm_config, getattr(type(core), _HOOK, None))
         state = _State(tracer)
         _wrap_executor(core.model_executor, state)
         atexit.register(tracer.flush)
@@ -296,9 +373,34 @@ def _wrap_executor(executor, state: _State) -> None:
             for key in [k for k, v in state.submitted.items()
                         if newest - v > 60.0]:
                 del state.submitted[key]
-        return orig(scheduler_output, *args, **kwargs)
+        state.last_submitted = scheduler_output
+        state.awaiting_sample = None
+        result = orig(scheduler_output, *args, **kwargs)
+        _remember(state, result, scheduler_output)
+        return result
 
     executor.execute_model = execute_model
+
+    orig_sample = getattr(executor, "sample_tokens", None)
+    if orig_sample is None:
+        return
+
+    @functools.wraps(orig_sample)
+    def sample_tokens(grammar_output, *args, **kwargs):
+        result = orig_sample(grammar_output, *args, **kwargs)
+        if kwargs.get("non_block") or (args and args[0]):
+            # Queued behind the batch just executed; the engine will
+            # wait on this future, not on execute_model's.
+            _remember(state, result, state.last_submitted)
+        else:
+            # step(): the wait on execute_model returned None and this
+            # call did the sampling, so the batch is finished now.
+            batch, state.awaiting_sample = state.awaiting_sample, None
+            if batch is not None and result is not None:
+                _record_completion(state, batch)
+        return result
+
+    executor.sample_tokens = sample_tokens
 
 
 def _patch_engine_core(module) -> None:
@@ -306,9 +408,11 @@ def _patch_engine_core(module) -> None:
     if cls is None or getattr(cls, _MARK, False):
         return
     orig_cid = getattr(cls, "capture_iteration_details", None)
-    if orig_cid is None:
-        print("[vllm-emu-capture] EngineCore.capture_iteration_details is "
-              "gone — cannot trace this vLLM")
+    orig_wait = getattr(cls, "_wait_for_output", None)
+    if orig_cid is None and orig_wait is None:
+        print("[vllm-emu-capture] EngineCore has neither "
+              "capture_iteration_details nor _wait_for_output — cannot "
+              "trace this vLLM")
         return
 
     def _ensure(orig):
@@ -324,36 +428,40 @@ def _patch_engine_core(module) -> None:
         if hasattr(cls, name):
             setattr(cls, name, _ensure(getattr(cls, name)))
 
-    @contextmanager
-    @functools.wraps(orig_cid)
-    def capture_iteration_details(self, scheduler_output, *args, **kwargs):
-        with orig_cid(self, scheduler_output, *args, **kwargs) as details:
-            yield details
-        # Reached only when the wait on this batch returned cleanly; a
-        # step that raised is not a measurement.
-        state = _state_of(self)
-        if not state or scheduler_output is None:
-            return
-        done = time.perf_counter()
-        submit = state.submitted.pop(id(scheduler_output), None)
-        try:
-            # Zero-token outputs pass through here too — empty
-            # schedules and DP dummy iterations. They did no device
-            # work, and the builder would file one as a decode step at
-            # concurrency 1.
-            if (submit is None
-                    or scheduler_output.total_num_scheduled_tokens <= 0):
-                return
-            start = max(submit, state.last_completion)
-            state.tracer.record((done - start) * 1e6,
-                                *batch_shape(scheduler_output))
-        except Exception as exc:  # noqa: BLE001
-            print(f"[vllm-emu-capture] step not recorded: {exc}")
-        finally:
-            if submit is not None:
-                state.last_completion = done
+    if orig_cid is not None:
+        @contextmanager
+        @functools.wraps(orig_cid)
+        def capture_iteration_details(self, scheduler_output, *args, **kwargs):
+            with orig_cid(self, scheduler_output, *args, **kwargs) as details:
+                yield details
+            # Reached only when the wait on this batch returned cleanly;
+            # a step that raised is not a measurement.
+            state = _state_of(self)
+            if state and scheduler_output is not None:
+                _record_completion(state, scheduler_output)
 
-    cls.capture_iteration_details = capture_iteration_details
+        cls.capture_iteration_details = capture_iteration_details
+        setattr(cls, _HOOK, HOOK_ITERATION_DETAILS)
+    else:
+        @functools.wraps(orig_wait)
+        def _wait_for_output(self, future, *args, **kwargs):
+            # A wait that raises does not return here, so it is not a
+            # measurement; its entry is left for _remember to age out.
+            output = orig_wait(self, future, *args, **kwargs)
+            state = _state_of(self)
+            if state:
+                entry = state.futures.pop(id(future), None)
+                if entry is not None:
+                    if output is None:
+                        # step() samples next, with a blocking
+                        # sample_tokens(); the batch queue raises.
+                        state.awaiting_sample = entry[1]
+                    else:
+                        _record_completion(state, entry[1])
+            return output
+
+        cls._wait_for_output = _wait_for_output
+        setattr(cls, _HOOK, HOOK_WAIT_FOR_OUTPUT)
 
     orig_shutdown = getattr(cls, "shutdown", None)
     if orig_shutdown is not None:
@@ -369,7 +477,8 @@ def _patch_engine_core(module) -> None:
         cls.shutdown = shutdown
 
     setattr(cls, _MARK, True)
-    print("[vllm-emu-capture] step tracing armed")
+    print(f"[vllm-emu-capture] step tracing armed at "
+          f"EngineCore.{getattr(cls, _HOOK)}")
 
 
 def apply() -> bool:

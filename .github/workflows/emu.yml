@@ -138,10 +138,12 @@ jobs:
       # this runner — so until now the only thing re-measuring those
       # premises ran when somebody happened to build it on a node. The
       # premises are about vLLM's STRUCTURE, not its device: whether
-      # both step paths still wait inside
-      # capture_iteration_details(scheduler_output), and whether
-      # SchedulerOutput still carries the fields a batch is described
-      # by. The arch-free vLLM in this image answers all of that.
+      # both step paths still wait where the shim hooks them —
+      # capture_iteration_details(scheduler_output) up to v0.34.0,
+      # _wait_for_output(future) from v0.34.1rc0, which deleted the
+      # former — and whether SchedulerOutput still carries the fields
+      # a batch is described by. The arch-free vLLM in this image
+      # answers all of that.
       #
       # So a vLLM bump that would make captured latencies land under
       # the wrong batch now fails here, on every PR and weekly, rather

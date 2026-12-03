@@ -320,13 +320,14 @@ def _check_capture() -> None:
     """The premises vllm_emu_shim/_capture.py rests on, re-measured.
 
     The capture wiring attributes each step's device time to a batch by
-    wrapping EngineCore.capture_iteration_details, on the strength of
-    one fact about vLLM: both step paths call it with the batch whose
-    result they are about to wait for. If a release moves that wait,
-    or stops passing the scheduler output, tracing would keep writing
+    wrapping the engine's wait on that batch's result. Which method
+    that is depends on the vLLM — see _capture.py — and each rests on
+    facts about how the two step paths are written. If a release moves
+    the wait, stops passing the scheduler output, or waits on a future
+    the shim cannot trace back to a batch, tracing would keep writing
     plausible numbers filed under the wrong batch — the failure that
     made upstream's own wiring unusable on v0.33. So the facts are
-    checked rather than trusted.
+    checked rather than trusted, for whichever hook this vLLM offers.
     """
     import dataclasses
 
@@ -337,21 +338,68 @@ def _check_capture() -> None:
 
     cls = core_mod.EngineCore
     cid = getattr(cls, "capture_iteration_details", None)
-    if not _check("EngineCore.capture_iteration_details exists", cid is not None):
+    wait = getattr(cls, "_wait_for_output", None)
+    if not _check("EngineCore has a wait to hook "
+                  "(capture_iteration_details or _wait_for_output)",
+                  cid is not None or wait is not None):
         return
-    sig = inspect.signature(cid)
-    _check("capture_iteration_details takes scheduler_output",
-           "scheduler_output" in sig.parameters, str(sig))
+    hook = (_capture.HOOK_ITERATION_DETAILS if cid is not None
+            else _capture.HOOK_WAIT_FOR_OUTPUT)
+    print(f"  note  hook on this vLLM: EngineCore.{hook}")
 
+    sources = {}
     for name in ("step", "step_with_batch_queue"):
         fn = getattr(cls, name, None)
-        if not _check(f"EngineCore.{name} exists", fn is not None):
-            continue
-        src = inspect.getsource(inspect.unwrap(fn))
-        _check(f"{name} waits inside capture_iteration_details(scheduler_output)",
-               "self.capture_iteration_details(scheduler_output)" in src)
-        _check(f"{name} submits with model_executor.execute_model",
-               "self.model_executor.execute_model(" in src)
+        if _check(f"EngineCore.{name} exists", fn is not None):
+            sources[name] = inspect.getsource(inspect.unwrap(fn))
+            _check(f"{name} submits with model_executor.execute_model",
+                   "self.model_executor.execute_model(" in sources[name])
+
+    if cid is not None:
+        sig = inspect.signature(cid)
+        _check("capture_iteration_details takes scheduler_output",
+               "scheduler_output" in sig.parameters, str(sig))
+        for name, src in sources.items():
+            _check(f"{name} waits inside "
+                   "capture_iteration_details(scheduler_output)",
+                   "self.capture_iteration_details(scheduler_output)" in src)
+    else:
+        # _wait_for_output is handed a future, not a batch. The shim
+        # files every future the executor returns against its batch,
+        # so what has to hold is where those futures come from.
+        sig = inspect.signature(wait)
+        _check("_wait_for_output takes the future",
+               "future" in sig.parameters, str(sig))
+        for name, src in sources.items():
+            _check(f"{name} waits with _wait_for_output(future)",
+                   "self._wait_for_output(future)" in src)
+        step_src = sources.get("step", "")
+        _check("step waits on execute_model's own future",
+               "future = self.model_executor.execute_model("
+               "scheduler_output, non_block=True)" in step_src)
+        _check("step samples with a blocking sample_tokens after a None wait",
+               "self.model_executor.sample_tokens(grammar_output)" in step_src)
+        queue_src = sources.get("step_with_batch_queue", "")
+        _check("step_with_batch_queue queues sample_tokens(non_block=True) "
+               "futures",
+               "self.model_executor.sample_tokens(" in queue_src
+               and "non_block=True" in queue_src)
+        # sample_tokens names no batch: it samples the one last
+        # executed. That is only safe to rely on while nothing new is
+        # executed between a batch and its deferred sampling.
+        _check("step_with_batch_queue executes nothing while a step is "
+               "deferred",
+               "if self.deferred_step is None and "
+               "self.scheduler.has_requests()" in queue_src)
+        try:
+            from vllm.v1.executor.abstract import Executor
+
+            sample_sig = inspect.signature(Executor.sample_tokens)
+            _check("Executor.sample_tokens takes non_block",
+                   "non_block" in sample_sig.parameters, str(sample_sig))
+        except Exception as exc:  # noqa: BLE001
+            _check("Executor.sample_tokens takes non_block", False,
+                   f"{type(exc).__name__}: {exc}")
 
     so_fields = {f.name for f in dataclasses.fields(SchedulerOutput)}
     need = {"scheduled_new_reqs", "scheduled_cached_reqs",
@@ -366,6 +414,9 @@ def _check_capture() -> None:
     _capture._patch_engine_core(core_mod)
     _check("EngineCore patched for capture",
            getattr(cls, _capture._MARK, False))
+    _check(f"capture hooked at EngineCore.{hook}",
+           getattr(cls, _capture._HOOK, None) == hook,
+           str(getattr(cls, _capture._HOOK, None)))
 
 
 def main(argv: list[str] | None = None) -> int:
