@@ -2429,13 +2429,15 @@ endif
 #                   LMCache#4419 and engine_driven is the way out, at
 #                   the cost of the caching win. A failure during
 #                   *startup* is a different problem and this will not
-#                   fix it — see HSA_ENABLE_IPC_MODE_LEGACY in the
-#                   compose file, which decides whether the two
-#                   containers can share KV memory at all.
-#   HSA_IPC_LEGACY  that setting, surfaced as a variable
+#                   fix it — see x-hip-ipc in the compose file: the
+#                   two containers share KV memory only while they
+#                   share a network namespace, or run legacy IPC.
+#   HSA_IPC_LEGACY  1 = legacy KFD IPC (the default), 0 = dma-buf HIP
+#                   IPC, which needs that shared network namespace and
+#                   fails about a third of concurrent requests
 #   USE_VMM_API     true | false, written into lmcache.mp.use_vmm_api.
-#                   true shares the KV cache as fds, not HIP IPC
-#                   handles; it still needs HSA_IPC_LEGACY=1
+#                   true (the default) shares the KV cache as fds;
+#                   false shares it through HIP IPC handles
 #   VLLM_DEV_MODE  1 exposes /reset_prefix_cache, which serve-test
 #                   needs to tell LMCache's cache from vLLM's own
 #   L1_SIZE_GB CHUNK_SIZE MAX_MODEL_LEN GPU_UTIL
@@ -2895,9 +2897,9 @@ endif
 		"$(or $(TRANSFER_MODE),$(call compose_default,TRANSFER_MODE))  (auto|engine_driven|lmcache_driven)  (compose)"
 ifneq ($(SERVE_DEVICE),cpu)
 	@printf '  $(C_CYAN)%-24s$(C_OFF) %s\n' HSA_IPC_LEGACY \
-		"$(or $(HSA_IPC_LEGACY),$(call compose_default,HSA_IPC_LEGACY))  (1 required for cross-container HIP IPC)  (compose)"
+		"$(or $(HSA_IPC_LEGACY),$(call compose_default,HSA_IPC_LEGACY))  (1 = legacy KFD IPC, 0 = dma-buf: fails under concurrency)  (compose)"
 	@printf '  $(C_CYAN)%-24s$(C_OFF) %s\n' USE_VMM_API \
-		"$(or $(USE_VMM_API),$(call compose_default,USE_VMM_API))  (true shares the KV cache as fds; keep HSA_IPC_LEGACY=1)  (compose)"
+		"$(or $(USE_VMM_API),$(call compose_default,USE_VMM_API))  (true shares the KV cache as fds, false as HIP IPC handles)  (compose)"
 endif
 	@printf '  $(C_CYAN)%-24s$(C_OFF) %s\n' VLLM_DEV_MODE \
 		"$(or $(VLLM_DEV_MODE),$(call compose_default,VLLM_DEV_MODE))  (1 exposes /reset_prefix_cache for serve-test)  (compose)"

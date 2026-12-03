@@ -64,7 +64,8 @@ the build ones, and the Makefile reads `${NAME:-default}` out of it.
 | --- | --- | --- |
 | `KV_TIER` | `cpu` | `cpu` = L1 only, `file` = L1 plus LMCache's own L2 on disk, `nixl-native`, `nixl-dynamic` and `nixl-store` = L1 plus NIXL's POSIX plugin through each of LMCache's three NIXL adapters |
 | `TRANSFER_MODE` | `lmcache_driven` | `auto`, `engine_driven` or `lmcache_driven` |
-| `HSA_IPC_LEGACY` | `1` | Required for cross-container HIP IPC |
+| `HSA_IPC_LEGACY` | `1` | `1` = legacy KFD IPC; `0` = dma-buf HIP IPC, which needs the shared network namespace the file sets up and fails about a third of concurrent requests |
+| `USE_VMM_API` | `true` | Written into `lmcache.mp.use_vmm_api`: `true` shares the KV cache as file descriptors, `false` through HIP IPC handles |
 | `VLLM_DEV_MODE` | `0` | `1` exposes `/reset_prefix_cache`, which `serve-test` needs |
 | `L1_SIZE_GB` | `8` | LMCache's host-RAM tier |
 | `CHUNK_SIZE` | `256` | Tokens per cached chunk |
@@ -87,10 +88,22 @@ its own defaults, not the ones above. `SERVE_DEVICE=cpu` points the
 `serve-*` rules above at that file on `GPU_HOST` instead of this one.
 See [CPU serving](cpu.md#on-the-serving-host).
 
-!!! danger "`HSA_ENABLE_IPC_MODE_LEGACY` decides whether this works at all"
-    It governs whether the two containers can share KV memory. When it
-    is wrong the stack fails at startup, and no amount of
-    `TRANSFER_MODE` tuning will fix it.
+!!! danger "Legacy HIP IPC is the default, and dma-buf IPC is not ready"
+    `HSA_IPC_LEGACY=1` shares GPU memory through a KFD handle and
+    works in any namespace arrangement. `HSA_IPC_LEGACY=0` is ROCm's
+    default dma-buf path: it passes each buffer as a file descriptor
+    over an abstract Unix socket named after the exporter's PID, so it
+    works only between processes in one network namespace. That is
+    why `vllm` runs with `network_mode: service:lmcache` and
+    `pid: service:lmcache`, and why port 8000 is published from the
+    `lmcache` service. With the namespaces shared it works for one
+    request at a time and fails about a third of concurrent ones with
+    HTTP 500 (measured 2026-12-03; legacy fails none), so it is
+    selectable and not the default. With the network namespace split
+    and `HSA_IPC_LEGACY=0`, nothing is shared: `USE_VMM_API=false`
+    fails at startup, and `true` starts, reports healthy and caches
+    nothing. No amount of `TRANSFER_MODE` tuning fixes either. The
+    compose file records the measurements.
 
 ### The Tags Come From The GPU Host
 

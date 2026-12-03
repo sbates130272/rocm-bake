@@ -202,6 +202,25 @@ COLD=$(timed_chat "${PREFIX}${QUESTION}")
 # VLLM_SERVER_DEV_MODE=1 (VLLM_DEV_MODE=1 for this compose file). When
 # it is absent the timing check still runs, but it is reported as
 # unattributed rather than claimed as LMCache's doing.
+#
+# Wait for the cold request's blocks to be released first. vLLM's
+# reset_prefix_cache refuses while any block is still in use — it logs
+# "Failed to reset prefix cache because some blocks (N) are not freed
+# yet" and the endpoint answers 200 all the same — and the store to
+# LMCache holds them briefly after the response has gone out. Resetting
+# inside that window left the prefix in VRAM: the warm request was then
+# vLLM's own hit and the run read as "stored blocks but served none
+# back". Seen as a first-run-after-start failure on snoc-strix: three
+# of four fresh starts before this wait, none of three after. The
+# cause is read from vLLM's block_pool.py and from the failures
+# stopping, not from a captured failing log. Bounded, so a server that
+# never reports 0 is not waited on for ever.
+for _ in $(seq 1 25); do
+    case "$(vllm_metric 'kv_cache_usage_perc')" in
+        0|0.0|'') break ;;
+    esac
+    sleep 0.2
+done
 HITS_BEFORE=$(vllm_metric 'prefix_cache_hits_total')
 if curl -fsS --max-time 20 -X POST "${BASE}/reset_prefix_cache" \
         -o /dev/null 2>/dev/null; then
@@ -265,6 +284,62 @@ else
     bad "repeated prefix was not faster — endpoint healthy, cache idle"
     info "this is the LMCache#4419 shape: serving fine, caching nothing."
     info "check 'make serve-logs-cache' for 'no lookup ipc key'."
+fi
+
+# ─── concurrency ─────────────────────────────────────────────────
+# Everything above is one request at a time, and that is how a stack
+# that fails a third of its concurrent requests passed this script.
+# Measured 2026-12-03 on snoc-think: with HSA_IPC_LEGACY=0, 17 of 60
+# simultaneous cached requests came back HTTP 500 — LMCache's Retrieve
+# dying in Event.from_ipc_handle with hipErrorInvalidValue — and none
+# of 60 with HSA_IPC_LEGACY=1, with USE_VMM_API either way. Serial
+# requests before and after were fine.
+#
+# Distinct prefixes, stored one at a time and then asked for together
+# with vLLM's own cache emptied, so each request needs its own
+# retrieve. Needs the reset, like the attribution above: without it
+# vLLM answers from VRAM and nothing is exercised. CONC=1 skips it, and
+# so does --l2: the tier check below reads the last prefetch line in
+# the log, and these requests would overwrite it with L1 hits.
+CONC="${CONC:-6}"
+if [ "$CONC" -gt 1 ] && [ "$RESET" = yes ] && [ "$L2" = 0 ]; then
+    CPFX=()
+    for i in $(seq 1 "$CONC"); do
+        CPFX+=("$(python3 -c '
+import random, string, sys
+words = ["cache", "tensor", "kernel", "stream", "block", "offload",
+         "prefix", "token", "layer", "device", "memory", "engine"]
+tag = "".join(random.choices(string.ascii_lowercase, k=8))
+print(f"Document {tag}. " + " ".join(random.choices(words, k=600)))
+')")
+        chat "${CPFX[-1]}${QUESTION}" 1 >/dev/null
+    done
+    for _ in $(seq 1 25); do
+        case "$(vllm_metric 'kv_cache_usage_perc')" in
+            0|0.0|'') break ;;
+        esac
+        sleep 0.2
+    done
+    curl -fsS --max-time 20 -X POST "${BASE}/reset_prefix_cache" \
+        -o /dev/null 2>/dev/null || true
+    CDIR=$(mktemp -d)
+    for i in $(seq 1 "$CONC"); do
+        ( chat "${CPFX[$((i - 1))]}${QUESTION} Answer briefly." 1 >/dev/null
+          echo $? > "${CDIR}/${i}" ) &
+    done
+    wait
+    CFAIL=$(cat "${CDIR}"/* 2>/dev/null | grep -vc '^0$' || true)
+    rm -rf "${CDIR}"
+    if [ "${CFAIL:-0}" -eq 0 ]; then
+        ok "${CONC} concurrent cached requests all answered"
+    else
+        bad "${CFAIL} of ${CONC} concurrent cached requests failed"
+        info "serial requests work and concurrent ones do not: that is"
+        info "dma-buf HIP IPC (HSA_IPC_LEGACY=0). See x-hip-ipc in"
+        info "serving/docker-compose.yml."
+    fi
+else
+    skip "concurrent cached requests (needs VLLM_DEV_MODE=1, CONC>1, no --l2)"
 fi
 
 # ─── evidence ────────────────────────────────────────────────────
@@ -332,8 +407,10 @@ else
         bad "LMCache logged only 'no lookup ipc key' (${NOKEY}x), no stores"
         info "this is the LMCache#4419 shape — the IPC handshake never"
         info "completed, so it serves traffic while caching nothing."
-        info "HSA_ENABLE_IPC_MODE_LEGACY is the setting in play; see"
-        info "the note in serving/docker-compose.yml before changing it."
+        info "HIP IPC is what is in play: with HSA_IPC_LEGACY=0 the two"
+        info "containers must share a network namespace. See x-hip-ipc"
+        info "in serving/docker-compose.yml, and the LMCache log for"
+        info "Event.from_ipc_handle / hipErrorInvalidValue on a store."
     else
         bad "LMCache log shows no cache activity at all"
     fi
