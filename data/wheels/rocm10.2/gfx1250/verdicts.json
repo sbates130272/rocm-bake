@@ -1,6 +1,6 @@
 {
  "arch": "gfx1250",
- "build": "20261202",
+ "build": "20261204",
  "rocm": "10.2.0-full",
  "wheels": [
   {
@@ -55,7 +55,7 @@
    "newest_policy": "manylinux_2_41_x86_64",
    "project": "lmcache",
    "tag": "manylinux_2_39_x86_64",
-   "wheel": "lmcache-0.5.8+rocm10.2.0-cp314-cp314-manylinux_2_39_x86_64.whl"
+   "wheel": "lmcache-0.5.9+rocm10.2.0-cp314-cp314-manylinux_2_39_x86_64.whl"
   },
   {
    "best": true,
@@ -86,7 +86,7 @@
    "newest_policy": "manylinux_2_41_x86_64",
    "project": "rocm-torch",
    "tag": "any",
-   "wheel": "rocm_torch-10.2.0.20261202+gfx1250.f187c571-py3-none-any.whl"
+   "wheel": "rocm_torch-10.2.0.20261204+gfx1250.4d2ec309-py3-none-any.whl"
   },
   {
    "best": true,
@@ -140,7 +140,7 @@
    "newest_policy": "manylinux_2_41_x86_64",
    "project": "vllm",
    "tag": "linux_x86_64",
-   "wheel": "vllm-0.34.0+rocm102-cp314-cp314-linux_x86_64.whl"
+   "wheel": "vllm-0.34.1rc0+rocm102-cp314-cp314-linux_x86_64.whl"
   }
  ]
 }
