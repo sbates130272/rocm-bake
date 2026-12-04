@@ -1,0 +1,371 @@
+{
+ "indexes": [
+  {
+   "alias": "gfx1151/",
+   "arch": "gfx1151",
+   "builds": [
+    "20261119",
+    "20261123",
+    "20261126",
+    "20261126.1",
+    "20261127",
+    "20261127.2",
+    "20261129",
+    "20261201",
+    "20261202"
+   ],
+   "latest": true,
+   "metapackage": "10.2.0.20261202+gfx1151.f187c571",
+   "metapackages": [
+    "10.2.0+gfx1151.8a4d39a7",
+    "10.2.0.20261123+gfx1151.5e6efac7",
+    "10.2.0.20261126+gfx1151.5e6efac7",
+    "10.2.0.20261126.1+gfx1151.5e6efac7",
+    "10.2.0.20261127+gfx1151.2e5f1e68",
+    "10.2.0.20261127.2+gfx1151.2e5f1e68",
+    "10.2.0.20261129+gfx1151.2e5f1e68",
+    "10.2.0.20261201+gfx1151.c7768da4",
+    "10.2.0.20261202+gfx1151.f187c571"
+   ],
+   "path": "rocm10.2/gfx1151/",
+   "python": "3.14",
+   "rocm": "10.2.0",
+   "versions": {
+    "amd-aiter": "0.1.30.post1+rocm10.2.0",
+    "amd-mori": "1.2.5+rocm10.2.0",
+    "atom": "0.1.11+rocm10.2.0",
+    "cupy": "14.2.0+rocm10.2.0",
+    "lmcache": "0.5.8+rocm10.2.0",
+    "nixl": "1.5.2+rocm10.2.0",
+    "nixl-rocm": "1.5.2+rocm10.2.0",
+    "torch": "2.15.0a0+git31a77fc.rocm10.2.0",
+    "torchvision": "0.29.2+rocm10.2.0",
+    "triton": "3.9.0+gitaad2a60d.rocm10.2.0",
+    "triton-kernels": "1.0.0",
+    "vllm": "0.34.0+rocm102"
+   }
+  },
+  {
+   "alias": "gfx1201/",
+   "arch": "gfx1201",
+   "builds": [
+    "20261119",
+    "20261121",
+    "20261123",
+    "20261125",
+    "20261126",
+    "20261127",
+    "20261127.2",
+    "20261129",
+    "20261201",
+    "20261202"
+   ],
+   "latest": true,
+   "metapackage": "10.2.0.20261202+gfx1201.f187c571",
+   "metapackages": [
+    "10.2.0+gfx1201.8a4d39a7",
+    "10.2.0.20261121+gfx1201.3ffdcc66",
+    "10.2.0.20261123+gfx1201.5e6efac7",
+    "10.2.0.20261125+gfx1201.5e6efac7",
+    "10.2.0.20261126+gfx1201.5e6efac7",
+    "10.2.0.20261127+gfx1201.2e5f1e68",
+    "10.2.0.20261127.2+gfx1201.2e5f1e68",
+    "10.2.0.20261129+gfx1201.2e5f1e68",
+    "10.2.0.20261201+gfx1201.c7768da4",
+    "10.2.0.20261202+gfx1201.f187c571"
+   ],
+   "path": "rocm10.2/gfx1201/",
+   "python": "3.14",
+   "rocm": "10.2.0",
+   "versions": {
+    "amd-aiter": "0.1.30.post1+rocm10.2.0",
+    "amd-mori": "1.2.5+rocm10.2.0",
+    "atom": "0.1.11+rocm10.2.0",
+    "cupy": "14.2.0+rocm10.2.0",
+    "lmcache": "0.5.8+rocm10.2.0",
+    "nixl": "1.5.2+rocm10.2.0",
+    "nixl-rocm": "1.5.2+rocm10.2.0",
+    "torch": "2.15.0a0+git31a77fc.rocm10.2.0",
+    "torchvision": "0.29.2+rocm10.2.0",
+    "triton": "3.9.0+gitaad2a60d.rocm10.2.0",
+    "triton-kernels": "1.0.0",
+    "vllm": "0.34.0+rocm102"
+   }
+  },
+  {
+   "alias": "gfx1250/",
+   "arch": "gfx1250",
+   "builds": [
+    "20261120",
+    "20261124",
+    "20261126",
+    "20261126.1",
+    "20261127",
+    "20261127.2",
+    "20261129",
+    "20261201",
+    "20261202"
+   ],
+   "latest": true,
+   "metapackage": "10.2.0.20261202+gfx1250.f187c571",
+   "metapackages": [
+    "10.2.0+gfx1250.3ffdcc66",
+    "10.2.0.20261124+gfx1250.5e6efac7",
+    "10.2.0.20261126+gfx1250.5e6efac7",
+    "10.2.0.20261126.1+gfx1250.5e6efac7",
+    "10.2.0.20261127+gfx1250.2e5f1e68",
+    "10.2.0.20261127.2+gfx1250.2e5f1e68",
+    "10.2.0.20261129+gfx1250.2e5f1e68",
+    "10.2.0.20261201+gfx1250.c7768da4",
+    "10.2.0.20261202+gfx1250.f187c571"
+   ],
+   "path": "rocm10.2/gfx1250/",
+   "python": "3.14",
+   "rocm": "10.2.0",
+   "versions": {
+    "amd-aiter": "0.1.30.post1+rocm10.2.0",
+    "amd-mori": "1.2.5+rocm10.2.0",
+    "atom": "0.1.11+rocm10.2.0",
+    "cupy": "14.2.0+rocm10.2.0",
+    "lmcache": "0.5.8+rocm10.2.0",
+    "nixl": "1.5.2+rocm10.2.0",
+    "nixl-rocm": "1.5.2+rocm10.2.0",
+    "torch": "2.15.0a0+git31a77fc.rocm10.2.0",
+    "torchvision": "0.29.2+rocm10.2.0",
+    "triton": "3.9.0+gitaad2a60d.rocm10.2.0",
+    "triton-kernels": "1.0.0",
+    "vllm": "0.34.0+rocm102"
+   }
+  },
+  {
+   "alias": "gfx942/",
+   "arch": "gfx942",
+   "builds": [
+    "20261201",
+    "20261201.1",
+    "20261202"
+   ],
+   "latest": true,
+   "metapackage": "10.2.0.20261202+gfx942.f187c571",
+   "metapackages": [
+    "10.2.0.20261201+gfx942.2e5f1e68",
+    "10.2.0.20261201.1+gfx942.c7768da4",
+    "10.2.0.20261202+gfx942.f187c571"
+   ],
+   "path": "rocm10.2/gfx942/",
+   "python": "3.14",
+   "rocm": "10.2.0",
+   "versions": {
+    "amd-aiter": "0.1.30.post1+rocm10.2.0",
+    "amd-mori": "1.2.5+rocm10.2.0",
+    "atom": "0.1.11+rocm10.2.0",
+    "cupy": "14.2.0+rocm10.2.0",
+    "lmcache": "0.5.8+rocm10.2.0",
+    "nixl": "1.5.2+rocm10.2.0",
+    "nixl-rocm": "1.5.2+rocm10.2.0",
+    "torch": "2.15.0a0+git31a77fc.rocm10.2.0",
+    "torchvision": "0.29.2+rocm10.2.0",
+    "triton": "3.9.0+gitaad2a60d.rocm10.2.0",
+    "triton-kernels": "1.0.0",
+    "vllm": "0.34.0+rocm102"
+   }
+  },
+  {
+   "alias": "gfx950/",
+   "arch": "gfx950",
+   "builds": [
+    "20261119",
+    "20261125",
+    "20261126",
+    "20261127",
+    "20261127.2",
+    "20261129",
+    "20261201",
+    "20261202"
+   ],
+   "latest": true,
+   "metapackage": "10.2.0.20261202+gfx950.f187c571",
+   "metapackages": [
+    "10.2.0+gfx950.8a4d39a7",
+    "10.2.0.20261125+gfx950.5e6efac7",
+    "10.2.0.20261126+gfx950.5e6efac7",
+    "10.2.0.20261127+gfx950.2e5f1e68",
+    "10.2.0.20261127.2+gfx950.2e5f1e68",
+    "10.2.0.20261129+gfx950.2e5f1e68",
+    "10.2.0.20261201+gfx950.c7768da4",
+    "10.2.0.20261202+gfx950.f187c571"
+   ],
+   "path": "rocm10.2/gfx950/",
+   "python": "3.14",
+   "rocm": "10.2.0",
+   "versions": {
+    "amd-aiter": "0.1.30.post1+rocm10.2.0",
+    "amd-mori": "1.2.5+rocm10.2.0",
+    "atom": "0.1.11+rocm10.2.0",
+    "cupy": "14.2.0+rocm10.2.0",
+    "lmcache": "0.5.8+rocm10.2.0",
+    "nixl": "1.5.2+rocm10.2.0",
+    "nixl-rocm": "1.5.2+rocm10.2.0",
+    "torch": "2.15.0a0+git31a77fc.rocm10.2.0",
+    "torchvision": "0.29.2+rocm10.2.0",
+    "triton": "3.9.0+gitaad2a60d.rocm10.2.0",
+    "triton-kernels": "1.0.0",
+    "vllm": "0.34.0+rocm102"
+   }
+  },
+  {
+   "alias": "emu-gfx1151/",
+   "arch": "emu-gfx1151",
+   "builds": [
+    "20261116"
+   ],
+   "latest": true,
+   "metapackage": "10.1.0+emu.gfx1151.a11c3b2a",
+   "metapackages": [
+    "10.1.0+emu.gfx1151.a11c3b2a"
+   ],
+   "path": "rocm10.1/emu-gfx1151/",
+   "python": null,
+   "rocm": "10.1.0",
+   "versions": {
+    "llm-emu": "0.1.0",
+    "vllm": "0.33.0+empty",
+    "vllm-emu-pack-gfx1151": "0.1.0+874d814f",
+    "vllm-emu-shim": "0.1.0"
+   }
+  },
+  {
+   "alias": "emu-gfx1250/",
+   "arch": "emu-gfx1250",
+   "builds": [
+    "20261116"
+   ],
+   "latest": true,
+   "metapackage": "10.1.0+emu.gfx1250.92943a3f",
+   "metapackages": [
+    "10.1.0+emu.gfx1250.92943a3f"
+   ],
+   "path": "rocm10.1/emu-gfx1250/",
+   "python": null,
+   "rocm": "10.1.0",
+   "versions": {
+    "llm-emu": "0.1.0",
+    "vllm": "0.33.0+empty",
+    "vllm-emu-pack-gfx1250": "0.1.0+98859961",
+    "vllm-emu-shim": "0.1.0"
+   }
+  },
+  {
+   "alias": null,
+   "arch": "gfx1151",
+   "builds": [
+    "20261117"
+   ],
+   "latest": false,
+   "metapackage": "10.1.0+gfx1151.6b049405",
+   "metapackages": [
+    "10.1.0+gfx1151.6b049405"
+   ],
+   "path": "rocm10.1/gfx1151/",
+   "python": null,
+   "rocm": "10.1.0",
+   "versions": {
+    "amd-aiter": "0.1.29.post2.dev0+gcfd296392.d20261117.rocm10.1.0",
+    "atom": "0.1.10+rocm10.1.0",
+    "cupy": "14.2.0+rocm10.1.0",
+    "lmcache": "0.5.7.post1+rocm10.1.0",
+    "nixl": "1.5.2+rocm10.1.0",
+    "nixl-rocm": "1.5.2+rocm10.1.0",
+    "torch": "2.15.0a0+git31a77fc.rocm10.1.0",
+    "torchvision": "0.29.2+rocm10.1.0",
+    "triton": "3.9.0+gitaad2a60d.rocm10.1.0",
+    "triton-kernels": "1.0.0",
+    "vllm": "0.34.0+rocm101"
+   }
+  },
+  {
+   "alias": null,
+   "arch": "gfx1201",
+   "builds": [
+    "20261117"
+   ],
+   "latest": false,
+   "metapackage": "10.1.0+gfx1201.6b049405",
+   "metapackages": [
+    "10.1.0+gfx1201.6b049405"
+   ],
+   "path": "rocm10.1/gfx1201/",
+   "python": null,
+   "rocm": "10.1.0",
+   "versions": {
+    "amd-aiter": "0.1.29.post2.dev0+gcfd296392.d20261117.rocm10.1.0",
+    "atom": "0.1.10+rocm10.1.0",
+    "cupy": "14.2.0+rocm10.1.0",
+    "lmcache": "0.5.7.post1+rocm10.1.0",
+    "nixl": "1.5.2+rocm10.1.0",
+    "nixl-rocm": "1.5.2+rocm10.1.0",
+    "torch": "2.15.0a0+git31a77fc.rocm10.1.0",
+    "torchvision": "0.29.2+rocm10.1.0",
+    "triton": "3.9.0+gitaad2a60d.rocm10.1.0",
+    "triton-kernels": "1.0.0",
+    "vllm": "0.34.0+rocm101"
+   }
+  },
+  {
+   "alias": null,
+   "arch": "gfx1250",
+   "builds": [
+    "20261117"
+   ],
+   "latest": false,
+   "metapackage": "10.1.0+gfx1250.6b049405",
+   "metapackages": [
+    "10.1.0+gfx1250.6b049405"
+   ],
+   "path": "rocm10.1/gfx1250/",
+   "python": null,
+   "rocm": "10.1.0",
+   "versions": {
+    "amd-aiter": "0.1.29.post2.dev0+gcfd296392.d20261117.rocm10.1.0",
+    "atom": "0.1.10+rocm10.1.0",
+    "cupy": "14.2.0+rocm10.1.0",
+    "lmcache": "0.5.7.post1+rocm10.1.0",
+    "nixl": "1.5.2+rocm10.1.0",
+    "nixl-rocm": "1.5.2+rocm10.1.0",
+    "torch": "2.15.0a0+git31a77fc.rocm10.1.0",
+    "torchvision": "0.29.2+rocm10.1.0",
+    "triton": "3.9.0+gitaad2a60d.rocm10.1.0",
+    "triton-kernels": "1.0.0",
+    "vllm": "0.34.0+rocm101"
+   }
+  },
+  {
+   "alias": null,
+   "arch": "gfx950",
+   "builds": [
+    "20261117"
+   ],
+   "latest": false,
+   "metapackage": "10.1.0+gfx950.6b049405",
+   "metapackages": [
+    "10.1.0+gfx950.6b049405"
+   ],
+   "path": "rocm10.1/gfx950/",
+   "python": null,
+   "rocm": "10.1.0",
+   "versions": {
+    "amd-aiter": "0.1.29.post2.dev0+gcfd296392.d20261117.rocm10.1.0",
+    "atom": "0.1.10+rocm10.1.0",
+    "cupy": "14.2.0+rocm10.1.0",
+    "lmcache": "0.5.7.post1+rocm10.1.0",
+    "nixl": "1.5.2+rocm10.1.0",
+    "nixl-rocm": "1.5.2+rocm10.1.0",
+    "torch": "2.15.0a0+git31a77fc.rocm10.1.0",
+    "torchvision": "0.29.2+rocm10.1.0",
+    "triton": "3.9.0+gitaad2a60d.rocm10.1.0",
+    "triton-kernels": "1.0.0",
+    "vllm": "0.34.0+rocm101"
+   }
+  }
+ ]
+}

@@ -1,0 +1,169 @@
+/* Styling for the benchmark charts and the scenario table.
+ *
+ * Deliberately small: the Material theme already handles typography,
+ * tables and dark mode. Everything here is either a chart container,
+ * which the theme knows nothing about, or the empty-state message.
+ */
+
+.bench-chart {
+  margin: 1.2rem 0;
+  max-width: 100%;
+}
+
+.bench-chart canvas {
+  max-height: 22rem;
+}
+
+.bench-empty {
+  padding: 0.8rem 1rem;
+  border-left: 0.2rem solid var(--md-default-fg-color--lighter);
+  color: var(--md-default-fg-color--light);
+  font-style: italic;
+}
+
+/* The summary table is generated, so it does not get the theme's
+   markdown table wrapper and needs the scroll behaviour itself. The
+   image-size tables are generated the same way and want the same
+   treatment. */
+#bench-summary,
+#images-table,
+#images-wheels,
+#images-caches {
+  overflow-x: auto;
+}
+
+#bench-summary table,
+#images-table table,
+#images-wheels table,
+#images-caches table {
+  width: 100%;
+  font-size: 0.75rem;
+}
+
+#bench-summary small {
+  color: var(--md-default-fg-color--light);
+}
+
+/* The scenario definitions read as a sequence — each one is the next
+   with a further cache removed — so number them visibly. */
+.scenario-ladder li {
+  margin-bottom: 0.6rem;
+}
+
+/* The install selector on the wheels page (javascripts/wheels.js).
+   Colours come from the theme's variables so both schemes work. */
+.wheel-picker {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 0.9rem;
+  align-items: center;
+  margin: 1rem 0 0.4rem;
+  padding: 0.8rem 1rem;
+  border: 0.05rem solid var(--md-default-fg-color--lightest);
+  border-radius: 0.2rem;
+}
+
+.wheel-picker[hidden] {
+  display: none;
+}
+
+.wheel-picker__group {
+  display: contents;
+}
+
+.wheel-picker__label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--md-default-fg-color--light);
+}
+
+.wheel-picker__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.wheel-picker button,
+.wheel-picker select {
+  font: inherit;
+  font-size: 0.7rem;
+  padding: 0.3rem 0.65rem;
+  border: 0.05rem solid var(--md-default-fg-color--lighter);
+  border-radius: 0.2rem;
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color);
+  cursor: pointer;
+}
+
+.wheel-picker select {
+  justify-self: start;
+}
+
+.wheel-picker button:hover,
+.wheel-picker select:hover {
+  border-color: var(--md-accent-fg-color);
+}
+
+.wheel-picker button:focus-visible,
+.wheel-picker select:focus-visible {
+  outline: 0.1rem solid var(--md-accent-fg-color);
+  outline-offset: 0.05rem;
+}
+
+.wheel-picker button[aria-checked="true"] {
+  background: var(--md-primary-fg-color);
+  border-color: var(--md-primary-fg-color);
+  color: var(--md-primary-bg-color);
+}
+
+.wheel-picker__needs {
+  font-size: 0.7rem;
+  color: var(--md-default-fg-color--light);
+  margin: 0.2rem 0 0.6rem;
+}
+
+.wheel-picker__needs:empty {
+  display: none;
+}
+
+.wheel-picker__versions table {
+  font-size: 0.7rem;
+}
+
+@media screen and (max-width: 30em) {
+  .wheel-picker {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Sidebar sections. The theme draws a section title that has no index
+   page of its own as a label, in the lighter text colour, so "Live
+   Reports" (whose first page is reports.md, not an index.md) read as
+   greyer than "Architecture". One colour for all of them. */
+.md-nav__item--section > .md-nav__link[for] {
+  color: inherit;
+}
+
+/* Pages sit flush under their section title by default, which leaves
+   weight as the only thing telling the two apart. Only at the width
+   where the sidebar is a sidebar: below it the same markup is the
+   drawer, which has its own layout. */
+@media screen and (min-width: 76.25em) {
+  /* 1.2rem to move them 0.6rem: the theme pulls a section's list left
+     by 0.6rem and pads it by the same, which is what makes it flush. */
+  .md-nav--primary .md-nav__item--section > .md-nav > .md-nav__list {
+    padding-left: 1.2rem;
+  }
+
+  /* The same step again one level up, so everything sits under the
+     site name the way pages sit under their section. */
+  .md-sidebar--primary .md-nav--primary > .md-nav__list {
+    padding-left: 1.2rem;
+  }
+
+  /* The site name above the sidebar, in the same colour as the
+     section titles under it rather than the lighter one. */
+  .md-nav--primary > .md-nav__title[for="__drawer"] {
+    color: var(--md-default-fg-color);
+  }
+}
