@@ -503,6 +503,19 @@ avoid `snoc-gaming`.
 
 ## Things that look like bugs and are not
 
+- **A green CPU lane with a "serving test skipped" warning did not
+  serve anything.** `cpu.yml` runs the serving step only on a hosted
+  runner with AVX-512, because without it the stack cannot start
+  inside the job's hour. The sampler's kernels are JIT-compiled by
+  triton-cpu during warmup, their IR is written in 1024-element
+  vectors, and LLVM's code generation for one of them took 0.1 s with
+  AVX-512 in the target and 444.6 s with it masked — same machine, same
+  IR, measured 2026-12-03. A compile taking four thousand times longer
+  on a slower instruction set is not what anyone expects, which is why
+  it is written down. Runners are a mix, so the same commit passes in
+  139 s or times out at 40 minutes depending on the draw. Re-run the
+  job to get another runner; do not raise the timeout. The numbers and
+  the stack are on the serving step in the workflow.
 - **`import_utils.py:417` tracebacks in the vLLM log.** vLLM probes for
   `nixl_ep` (a CUDA module), fails, warns and continues.
 - **Images dated "3 years ago".** `SOURCE_DATE_EPOCH` pins the created

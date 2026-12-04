@@ -425,6 +425,8 @@ def _patch_gpu_worker(module) -> None:
     if cls is None or getattr(cls, _MARK, False):
         return
 
+    _supply_kv_cache_layer_configs(cls)
+
     try:
         from vllm.v1.worker.worker_base import CompilationTimes
     except ImportError as exc:  # noqa: BLE001
@@ -438,6 +440,85 @@ def _patch_gpu_worker(module) -> None:
     setattr(cls, _MARK, True)
     print("[vllm-emu-shim] Worker.compile_or_warm_up_model returns "
           "CompilationTimes(0.0, 0.0)")
+
+
+def _supply_kv_cache_layer_configs(cls) -> None:
+    """Answer get_kv_cache_layer_configs() without a model.
+
+    v0.34.1rc0 changed how the engine learns the KV cache's shape. Up to
+    v0.34.0 it asked each worker for get_kv_cache_spec(), a dict of
+    specs, and cuda_mock stubs that one from the HF config. Now
+    EngineCore._initialize_kv_caches asks for
+
+        layer_configs = self.model_executor.get_kv_cache_layer_configs()
+
+    and the worker answers from its model runner
+    (gpu_worker.py:938), which walks the model's attention modules. With
+    load_model stubbed there are none, the call comes back None, and
+    the engine core dies one line later:
+
+        kv_cache_planning.py resolve_mamba_block_size
+            configs = [lc for worker in layer_configs for lc in worker.values()]
+        AttributeError: 'NoneType' object has no attribute 'values'
+
+    cuda_mock's stub cannot be reused for this. It is never called on
+    this vLLM, and it could not run if it were: it builds
+    FullAttentionSpec, a class v0.34.1rc0 no longer has. A layer is now
+    described by an AttentionSpec together with the manager that
+    allocates its blocks, and vLLM's own decoder attention builds the
+    pair as
+
+        FullAttentionManager.layer_config(AttentionSpec(...))
+
+    (model_executor/layers/attention/attention.py, get_kv_cache_config),
+    so that is what is built here, one per hidden layer, from the same
+    four numbers cuda_mock reads off the HF config.
+
+    What this does NOT model, each of which a real model could have: a
+    sliding window, MLA, quantised KV, a draft model's layers, KV
+    sharing between layers. The emulator's packs are plain decoder
+    models; a sliding window is reported rather than silently dropped,
+    because it changes how many blocks a request may hold.
+
+    Installed only where the method exists, so on v0.34.0 and earlier
+    nothing is touched and cuda_mock's get_kv_cache_spec stub is still
+    what answers.
+    """
+    if not hasattr(cls, "get_kv_cache_layer_configs"):
+        return
+
+    def get_kv_cache_layer_configs(self):
+        from vllm.v1.core.single_type_kv_cache_manager import FullAttentionManager
+        from vllm.v1.kv_cache_interface import AttentionSpec
+
+        model_config = self.model_config
+        hf = model_config.hf_text_config
+        num_layers = hf.num_hidden_layers
+        attn_heads = hf.num_attention_heads
+        kv_heads = getattr(hf, "num_key_value_heads", None) or attn_heads
+        head_dim = getattr(hf, "head_dim", None) or hf.hidden_size // attn_heads
+        tp_size = self.parallel_config.tensor_parallel_size
+        kv_heads_per_tp = max(1, kv_heads // tp_size)
+        block_size = self.cache_config.block_size
+
+        if model_config.get_sliding_window() is not None:
+            print("[vllm-emu-shim] this model has a sliding window; the "
+                  "emulated KV cache is laid out as full attention")
+
+        layer_config = FullAttentionManager.layer_config(AttentionSpec(
+            block_size=block_size,
+            num_kv_heads=kv_heads_per_tp,
+            head_size=head_dim,
+            dtype=model_config.dtype,
+        ))
+        print(f"[vllm-emu-shim] Worker.get_kv_cache_layer_configs -> "
+              f"{num_layers} layers, kv_heads/tp={kv_heads_per_tp}, "
+              f"head_dim={head_dim}, block_size={block_size}")
+        return {f"model.layers.{i}.self_attn.attn": layer_config
+                for i in range(num_layers)}
+
+    cls.get_kv_cache_layer_configs = get_kv_cache_layer_configs
+    print("[vllm-emu-shim] Worker.get_kv_cache_layer_configs supplied")
 
 
 def _patch_model_runner_output(module) -> None:

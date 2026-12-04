@@ -68,16 +68,22 @@ jobs:
       # The vLLM wheel carries three kernel builds and picks one from
       # CPUID, so one run exercises one of them. Say which, before
       # anything can SIGILL.
+      #
+      # avx512f is also an output, because it decides whether this
+      # runner can serve at all inside the job's hour — see the serving
+      # step.
       - name: Runner CPU
+        id: cpu
         run: |
           grep -m1 'model name' /proc/cpuinfo
           echo "$(nproc) cpus, $(free -g | awk '/^Mem:/ {print $2}') GiB"
           flags=$(grep -m1 '^flags' /proc/cpuinfo)
           for f in avx2 avx512f avx512_bf16; do
             case " ${flags} " in
-              *" ${f} "*) echo "${f}: yes" ;;
-              *)          echo "${f}: no" ;;
+              *" ${f} "*) echo "${f}: yes"; v=yes ;;
+              *)          echo "${f}: no";  v=no ;;
             esac
+            echo "${f}=${v}" >> "${GITHUB_OUTPUT}"
           done
           df -h / | tail -1
 
@@ -157,30 +163,65 @@ jobs:
       # minute sooner: eager skips the warmup compile of the backbone
       # outright, and the pull requests that run this workflow are the
       # ones that can break it.
-      # STARTUP_TIMEOUT, because 900s is not enough on four cores at
-      # v0.34.0. The worker spends it inside ONE Triton compile:
+      #
+      # ONLY ON A RUNNER WITH AVX-512, and that is a measurement, not a
+      # preference. Since v0.34.0 the sampler's kernels are JIT-compiled
+      # by triton-cpu during warmup, and on a runner without AVX-512
+      # the worker spends the whole budget inside one of them:
       #
       #   gpu_worker.py sample_tokens -> model_runner sample
       #     -> sampler __call__ -> logprob.py compute_topk_scores
       #       -> triton/runtime/jit.py _do_compile
       #         -> triton/backends/cpu/compiler.py make_asm
       #
-      # read off the SIGABRT stack dump startup_failure now takes. The
+      # read off the SIGABRT stack dump startup_failure takes. The
       # engine is not deadlocked, it is blocked on the worker's reply to
       # compile_or_warm_up_model while that kernel builds, which is why
-      # the only symptom is shm_broadcast logging every 60s. v0.34.0's
-      # sampler reaches Triton on this lane where v0.33.0 did not; the
-      # cache is cold on a fresh runner, and it ran past 12 minutes here
-      # before the old budget cut it off.
+      # the only symptom is shm_broadcast logging every 60s.
       #
-      # 2400 to find the ceiling rather than to hide it: the job is 60
-      # minutes and the rest of it fits in about six, so an honest
-      # number costs nothing and the run prints the real "startup Ns".
-      # Bring this down to just above whatever that turns out to be.
+      # make_asm is LLVM code generation for the host, and the kernel's
+      # IR is written in 1024-element vectors, masks included. With
+      # AVX-512 those fold onto zmm and mask registers. Without it LLVM
+      # splits and expands every one. Measured 2026-12-03 on one
+      # machine pinned to four cores, the v0.34.0 image, the same IR of
+      # _topk_log_softmax_kernel, changing only the target:
+      #
+      #   AVX-512          0.1 s      4,156 lines of assembly
+      #   AVX-512 masked   444.6 s   78,188 lines
+      #
+      # and warmup compiles two variants each of that kernel and of two
+      # more its size. On hosted runners it showed as a coin toss: 139 s
+      # of startup on a runner with avx512f, and no /health after 2400 s
+      # on two without, one of them cut off by the job's own hour. A
+      # longer timeout does not buy a pass, and a kernel cache would
+      # need one such run to fill it — keyed by more than triton-cpu's
+      # own key, which is platform.machine() and nothing else.
+      #
+      # So a runner without it builds and checks the wheels and images,
+      # skips this step, and says so in a warning and the job summary.
+      # A green run of this job is NOT by itself evidence that the stack
+      # served: look for the warning. Re-run the job to draw another
+      # runner when a pull request needs the serving check.
+      #
+      # STARTUP_TIMEOUT is back to cpu-test.sh's own 900 s: with the
+      # slow case no longer run, 2400 was only how long a real failure
+      # would take to report.
       - name: Serve a model and read it back from LMCache
-        env:
-          STARTUP_TIMEOUT: 2400
+        if: steps.cpu.outputs.avx512f == 'yes'
         run: .builders/cpu-test.sh --keep
+
+      - name: Serving skipped — this runner has no AVX-512
+        if: steps.cpu.outputs.avx512f != 'yes'
+        run: |
+          msg="The wheels and images built and passed their checks, but the stack was not served: this runner has no AVX-512, and triton-cpu's warmup compile of the sampler kernels takes over 40 minutes without it. Re-run the job to draw another runner."
+          echo "::warning title=CPU serving test skipped::${msg}"
+          {
+            echo "### CPU serving test skipped"
+            echo
+            echo "${msg}"
+            echo
+            echo "See the comment on the serving step in \`.github/workflows/cpu.yml\`."
+          } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Container logs
         if: always()

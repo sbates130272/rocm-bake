@@ -268,6 +268,46 @@ def _check_platform() -> None:
         _check("Worker.compile_or_warm_up_model returns CompilationTimes",
                False, f"could not import: {exc}")
 
+    # What the engine plans the KV cache from, on a vLLM that asks the
+    # worker for layer configs (v0.34.1rc0 on). Driven with a stand-in
+    # worker: the real one needs a device, and the method only reads
+    # three configs. A vLLM that still asks for get_kv_cache_spec has
+    # no such method and cuda_mock's stub answers instead.
+    label = "Worker.get_kv_cache_layer_configs describes a model with no weights"
+    try:
+        import types
+
+        import torch
+        from vllm.v1.worker.gpu_worker import Worker
+
+        if hasattr(Worker, "get_kv_cache_layer_configs"):
+            from vllm.v1.kv_cache_interface import KVCacheLayerConfig
+
+            worker = types.SimpleNamespace(
+                model_config=types.SimpleNamespace(
+                    hf_text_config=types.SimpleNamespace(
+                        num_hidden_layers=3, num_attention_heads=8,
+                        num_key_value_heads=4, hidden_size=64),
+                    dtype=torch.float16,
+                    get_sliding_window=lambda: None),
+                parallel_config=types.SimpleNamespace(tensor_parallel_size=2),
+                cache_config=types.SimpleNamespace(block_size=16),
+            )
+            got = Worker.get_kv_cache_layer_configs(worker)
+            specs = [lc.spec for lc in got.values()]
+            _check(label,
+                   len(got) == 3
+                   and all(isinstance(lc, KVCacheLayerConfig)
+                           for lc in got.values())
+                   and all((s.num_kv_heads, s.head_size, s.block_size)
+                           == (2, 8, 16) for s in specs),
+                   f"{len(got)} layers")
+        else:
+            print("  note  this vLLM plans from get_kv_cache_spec; "
+                  "no layer configs to supply")
+    except Exception as exc:  # noqa: BLE001
+        _check(label, False, f"{type(exc).__name__}: {exc}")
+
     _report_platform_gaps(current_platform)
 
 
