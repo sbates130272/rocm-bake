@@ -111,9 +111,13 @@ avoid `snoc-gaming`.
   asks for it by name.
 - **LMCache has one role as of v0.5.8.** `lmcache_controller` and
   `lmcache.inprocess` are gone; the image runs `lmcache server` and
-  nothing else. vLLM v0.34.0 also needs
-  `"lmcache.mp.use_vmm_api": false` in any hand-written
-  `--kv-transfer-config`, or it rejects the configuration at startup.
+  nothing else. Since v0.5.9 its request transport defaults to gRPC
+  and ZMQ is deprecated; the compose files name `--transport grpc` and
+  a `grpc://` connector host, and the URL scheme is what picks the
+  client, so the two ends must match. On vLLM v0.34.0, and on the CPU
+  lane at any version, a hand-written `--kv-transfer-config` still
+  needs `"lmcache.mp.use_vmm_api": false` or the configuration is
+  rejected at startup; see Serving for the ROCm lane.
 - **Wheel images are `FROM scratch`.** They carry `/wheels` and, for
   `nixl-wheel`, `/nixl-dev`. They have no shell: inspect them by
   `COPY --from=` or by bind-mounting into another stage.
@@ -355,10 +359,104 @@ avoid `snoc-gaming`.
 
 ## Serving
 
-- **Two containers, one IPC namespace.** `lmcache` owns it, `vllm`
-  joins with `ipc: service:lmcache`. `HSA_ENABLE_IPC_MODE_LEGACY=1` is
-  what makes cross-container KV transfer work on this fleet; the
-  compose file records what each value breaks.
+- **Two containers, three shared namespaces: IPC, network and PID.**
+  `lmcache` owns them; `vllm` joins each with `service:lmcache`, which
+  is why port 8000 is published from the `lmcache` service. The IPC
+  namespace is for `/dev/shm`. The network and PID namespaces are what
+  dma-buf HIP IPC (`HSA_IPC_LEGACY=0`) needs; the default, legacy IPC,
+  needs neither, and they are shared so that 0 can be selected. A
+  consequence: `lmcache`'s server is PID 1 for both, so when it exits
+  the kernel kills vLLM as well.
+- **`HSA_ENABLE_IPC_MODE_LEGACY=1` is the default because dma-buf IPC
+  fails under concurrency, not because the fleet cannot run it.** Two
+  findings from 2026-12-03, and the first alone is misleading. First:
+  with 0 the exporter serves each buffer's fd over an abstract AF_UNIX
+  socket named `hsa<pid>`, an abstract socket is scoped to the network
+  namespace, and an importer in another one gets "invalid device
+  pointer". Legacy mode uses a KFD handle and no socket, so it works in
+  any arrangement — which made it look like a hardware requirement,
+  because every earlier test varied the IPC and PID namespaces and
+  never the network. With the network namespace shared, 0 passes every
+  serial test on gfx1201 and gfx1151. Second: asked for six cached
+  prefixes at once, 0 returned HTTP 500 for 17 of 60 requests and 1 for
+  none of 60, with `USE_VMM_API` either way. Each failure is LMCache's
+  `Retrieve` in `Event.from_ipc_handle`, `hipErrorInvalidValue`. The
+  cause is a ROCR bug: with dma-buf IPC a process can attach a given
+  HIP event only once. vLLM batches two requests into one step, they
+  share an event, LMCache imports it twice, and the second import's GPU
+  VA map of the same buffer object is refused
+  (`DRM_AMDGPU_GEM_VA MAP failed: -22`). It reproduces with two
+  containers and `torch.cuda.Event.from_ipc_handle` called twice, no
+  LMCache or vLLM involved. The socket layer is not at fault — do not
+  spend time there; a bpftrace of both sides shows it succeeding.
+  `USE_VMM_API` defaults to true and is unaffected. The tables are at
+  `x-hip-ipc` in `serving/docker-compose.yml`. Do not flip the default
+  on a green serial run: `make serve-test` now fires concurrent
+  requests for exactly this reason.
+- **The PID namespace is shared because that socket is named by PID
+  alone.** In one network namespace, two exporters from separate PID
+  namespaces can ask for the same `hsa<pid>` and the second fails to
+  bind. Only matters with `HSA_IPC_LEGACY=0`.
+- **Review the compose IPC settings when a ROCm release carries two
+  upstream fixes.** Both were open pull requests on
+  `ROCm/rocm-systems` on 2026-12-03, and each one retires a workaround
+  in `serving/docker-compose.yml`:
+  - **#15843** "reuse repeated IPC signal attachments", fixing issue
+    #15818. This is the concurrency bug above. With it,
+    `HSA_IPC_LEGACY` can default to `0`. Check by starting the stack
+    with `HSA_IPC_LEGACY=0 VLLM_DEV_MODE=1` and running
+    `make serve-test` several times: the "6 concurrent cached
+    requests" line is the one that failed 4 runs in 4 without the fix.
+  - **#16885** "fix IPC socket name collision across pid namespaces".
+    With it the socket is no longer named by PID, so
+    `pid: service:lmcache` on the `vllm` service can go, and with it
+    the side effect that `lmcache` exiting kills vLLM.
+
+  Neither removes the need for the shared network namespace:
+  dma-buf IPC still hands fds over an abstract socket. A merged pull
+  request is not a shipped one — on a ROCm bump, check that the
+  release actually contains each (the bump's `libhsa-runtime64`
+  against the merge commit), then re-measure before changing a
+  default. #17336 (authenticate socket peers by uid) is worth reading
+  at the same time: it could refuse the import if the two containers
+  ever run as different users.
+- **Splitting the network namespace under `HSA_IPC_LEGACY=0` fails
+  quietly with VMM on.** With
+  `USE_VMM_API=false` the LMCache server dies in `register_kv_caches`
+  and vLLM times out after 300 s, which at least stops. With `true`
+  the KV cache registers, because it travels by fd over `/dev/shm`,
+  and then every store fails in `Event.from_ipc_handle` with
+  `hipErrorInvalidValue`: `/health` is green and nothing is cached. VMM
+  moves the memory off HIP IPC; `lmcache_driven`'s events still use it.
+- **"invalid device context" is a PID collision, not a namespace
+  fault.** HIP refuses a memory handle whose owner PID equals the
+  caller's. Two containers with separate PID namespaces can both be
+  PID 1, and a hand-made two-container test that `exec`s python in each
+  hits it every time. "invalid device pointer" is the namespace one.
+  The stack is clear because the two share a PID namespace; before
+  they did, it was clear only because vLLM's EngineCore happened not
+  to be PID 1.
+- **VMM needs `rocm-bindings-hip` in both images and vLLM #67577.**
+  The LMCache image has the package from `requirements/rocm_core.txt`;
+  the vLLM image installs LMCache `--no-deps`, so `Dockerfile.vllm`
+  names it. vLLM v0.34.0 refuses the fd-exporting connector on ROCm at
+  startup; v0.34.1rc0 is the first tag that does not, which is why
+  `VLLM_REF` sits on a release candidate.
+- **`/reset_prefix_cache` answers 200 when it has refused.** vLLM will
+  not reset while any KV block is in use and says so only in its log
+  ("Failed to reset prefix cache because some blocks (N) are not freed
+  yet"). `serve-test.sh` waits for `vllm:kv_cache_usage_perc` to reach
+  0 before resetting; before it did, a first run after startup on
+  snoc-strix could read "stored blocks but served none back" while the
+  stack was fine.
+- **snoc-strix is a noisy place to time a prefill.** It is also the
+  registry, the sccache store and a host for other people's
+  containers. On 2026-12-03 about one `serve-test` run in twelve missed
+  the 15% threshold there with a warm prefill of 0.2-0.6 s against the
+  usual 0.08 s, in bursts, and identically with the old IPC paths and
+  the new — so it is the host, not the configuration. snoc-think gave
+  ten of ten at 0.060-0.071 s. Re-run before reading a single failure
+  on snoc-strix as a regression.
 - **`make serve-test` is the check that the cache is live**, not
   `/health`. LMCache can serve every request correctly and cache
   nothing, with no error anywhere. The test reads LMCache's own store
@@ -380,9 +478,44 @@ avoid `snoc-gaming`.
   `file_size` defaults to one L1 page: sized wrong it fails every store
   with "Insufficient NIXL storage capacity" while L1 keeps working, so
   the stack looks healthy.
+- **`nixl-store` does not survive a restart; the other three L2
+  adapters do.** Measured 2026-12-03 on snoc-think with six
+  5,500-token prompts: after both containers were restarted on the
+  same store, `nixl-native`, `nixl-dynamic` and `file` served all 126
+  chunks from L2, and `nixl-store` served none and recomputed
+  everything, its 256 pool files still on disk. Its pool is scratch
+  space, not a persistent tier.
+- **L2 is fed through L1, so a small L1 loses blocks whatever the L2
+  adapter is.** A store lands in L1 first and eviction to L2 is
+  asynchronous. With `L1_SIZE_GB=1` and 14 prompts (2.6 GB of KV) only
+  197 of 294 chunks reached disk and 3 to 5 prompts were served from
+  cache on re-read, identically for all four adapters; at 2 GB every
+  chunk reached disk and 10 of 14 were served; at 4 GB all 14. The
+  only sign is "Failed to batched allocate N memory blocks" at WARNING
+  in the LMCache log — answers stay correct and nothing errors. Size L1
+  for the KV in flight, not for what L2 can hold.
+- **An answer that differs from the cold run is not evidence of a bad
+  cache read.** About one short answer in six changes when the prefix
+  comes from any cache, and it changes identically when vLLM's own
+  prefix cache serves it with LMCache untouched. It is the numerics of
+  computing only the suffix. Compare a cached read with another cached
+  read, not with cold.
 
 ## Things that look like bugs and are not
 
+- **A green CPU lane with a "serving test skipped" warning did not
+  serve anything.** `cpu.yml` runs the serving step only on a hosted
+  runner with AVX-512, because without it the stack cannot start
+  inside the job's hour. The sampler's kernels are JIT-compiled by
+  triton-cpu during warmup, their IR is written in 1024-element
+  vectors, and LLVM's code generation for one of them took 0.1 s with
+  AVX-512 in the target and 444.6 s with it masked — same machine, same
+  IR, measured 2026-12-03. A compile taking four thousand times longer
+  on a slower instruction set is not what anyone expects, which is why
+  it is written down. Runners are a mix, so the same commit passes in
+  139 s or times out at 40 minutes depending on the draw. Re-run the
+  job to get another runner; do not raise the timeout. The numbers and
+  the stack are on the serving step in the workflow.
 - **`import_utils.py:417` tracebacks in the vLLM log.** vLLM probes for
   `nixl_ep` (a CUDA module), fails, warns and continues.
 - **Images dated "3 years ago".** `SOURCE_DATE_EPOCH` pins the created

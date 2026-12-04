@@ -23,11 +23,11 @@ is authoritative if this page has aged.
 | `ATOM_REF` | `v0.1.11` |
 | `NIXL_REF` | `v1.5.2` |
 | `UCX_REF` | `v1.22.0` |
-| `VLLM_REF` | `v0.34.0` |
+| `VLLM_REF` | `v0.34.1rc0` |
 | `LLM_EMU_REF` | `b71c6025b189784cbd4b926d15afa8257738ea39` |
 | `CUPY_REF` | `v14.2.0` |
 | `MORI_REF` | `v1.2.5` |
-| `LMCACHE_REF` | `v0.5.8` |
+| `LMCACHE_REF` | `v0.5.9` |
 | `RUST_VERSION` | `1.95` |
 | `GIT_REF` | `""` - a specific PyTorch ref to build |
 

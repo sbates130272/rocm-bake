@@ -183,9 +183,24 @@ LMCache's own log for the store and the retrieve.
 
 ### The Stack Fails At Startup
 
-Check `HSA_ENABLE_IPC_MODE_LEGACY`. It decides whether the two
-containers can share KV memory at all, and no amount of `TRANSFER_MODE`
-tuning will work around it.
+If `HSA_IPC_LEGACY=0` was set, check that `vllm` still runs in
+`lmcache`'s network namespace (`network_mode: service:lmcache`).
+dma-buf HIP IPC passes shared buffers over an abstract Unix socket,
+which only reaches a process in the same network namespace, and no
+amount of `TRANSFER_MODE` tuning will work around it. With
+`USE_VMM_API=false` a split shows up as "LMCache server did not respond
+to register_kv_caches within 300.0s". With the default `true` it does
+not fail at startup at all: see the section above, and look for
+`Event.from_ipc_handle` raising `hipErrorInvalidValue` in the LMCache
+log. The default, `HSA_IPC_LEGACY=1`, has neither problem.
+
+### Some Requests Return HTTP 500 Under Load
+
+That is `HSA_IPC_LEGACY=0`. dma-buf HIP IPC works one request at a time
+and fails about a third of concurrent cached requests, each one
+LMCache's `Retrieve` raising `hipErrorInvalidValue` from
+`Event.from_ipc_handle`. Go back to the default of `1`. `make
+serve-test` sends six concurrent requests and reports this.
 
 ### A Pull Fails Naming A Plausible-Looking Tag
 

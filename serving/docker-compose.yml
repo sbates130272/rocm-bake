@@ -19,15 +19,25 @@
 # `shareable` gives the same sharing between exactly these two
 # containers and nothing else.
 #
-# Network
-# ───────
-# Everything runs on an internal bridge. Only vllm publishes a port,
-# and only 8000, the OpenAI-compatible endpoint used to drive load.
-# LMCache's ZMQ request channel (5555) and its control/health API
-# (9000) are reachable from vllm by service name and from nowhere else
-# — they are not published to the host. To inspect them, go through the
-# network rather than opening a hole:
-#   docker compose exec vllm curl -s http://lmcache:9000/health
+# Network namespace
+# ─────────────────
+# The two share one network namespace as well: lmcache owns it, on an
+# internal bridge, and vllm joins with `network_mode: service:lmcache`.
+# That is not for convenience. ROCm's default (dma-buf) IPC hands each
+# shared buffer's fd across an abstract Unix socket, and abstract
+# sockets belong to the network namespace — see x-hip-ipc below. vllm
+# joins lmcache's PID namespace too, because that socket is named by
+# PID. This file defaults to legacy IPC, which needs neither; the
+# namespaces are shared so that HSA_IPC_LEGACY=0 can be selected.
+#
+# Only 8000 is published, the OpenAI-compatible endpoint used to drive
+# load. It is vLLM's port, and it is declared on the lmcache service
+# because the namespace is lmcache's: a service that joins another's
+# network cannot publish ports of its own. LMCache's gRPC request
+# channel (5555) and its HTTP API (127.0.0.1:8080) are reachable from
+# vllm and from nowhere else — they are not published to the host. To
+# inspect them, go through the namespace rather than opening a hole:
+#   docker compose exec vllm curl -s http://127.0.0.1:8080/health
 #
 # Storage tiers, selected with KV_TIER:
 #   cpu    L1 only      --l1-size-gb        KV in host RAM, LRU evicted
@@ -70,37 +80,128 @@ x-rocm: &rocm
   security_opt:
     - seccomp=unconfined
 
-# Which HIP IPC path the runtime uses: 1 is the legacy one, 0 the
-# current. Set on both services because both sides of a KV transfer
-# attach the same memory.
+# Which HIP IPC path the runtime uses: 0 is the current one, dma-buf,
+# and 1 the legacy KFD one. Set on both services because both sides of
+# a KV transfer attach the same memory.
 #
-# 1 is required for cross-container IPC on this fleet, and it is the
-# single setting that decides whether the pair works at all. Measured
-# on snoc-thinkstation (gfx1201), exporting a tensor from one container
-# and importing it in the other through
-# torch.multiprocessing.reductions:
+# 1 is the default, and for a measured reason: 0 fails about a third of
+# concurrent requests. That is the second thing learned about this
+# setting on 2026-12-03, and it outranks the first, which is that 0
+# works at all here — one request at a time — once the two containers
+# share a network namespace. Both are recorded, because the first one
+# alone reads like a reason to switch.
 #
-#   legacy=1, shared ipc namespace only          ok
-#   legacy=1, shared ipc + pid, extra caps       ok
-#   legacy=0, shared ipc + pid, extra caps       invalid device pointer
-#   legacy=0, --ipc host (+/- --pid host)        invalid device {context,pointer}
+# Why 0 needs the network namespace:
 #
-# So neither the shared PID namespace nor CAP_SYS_ADMIN / SYS_PTRACE /
-# IPC_LOCK is needed here, despite the sibling rocm-aic stack setting
-# all of them — only this. With legacy=0 the LMCache server dies during
-# register_kv_caches and vLLM reports just "LMCache server did not
-# respond to register_kv_caches within 300.0s", naming nothing useful.
+# With 0, the exporting process shares a buffer as a dma-buf fd and
+# serves that fd to the importer over an abstract AF_UNIX socket named
+# "hsa<pid>" (ROCR's Runtime::IPCCreate / IPCClientImport,
+# os::CreateIPCServer sets sun_path[0] = 0). An abstract socket lives
+# in the network namespace, not the IPC or mount one, so an importer in
+# another network namespace has nothing to connect to and the attach
+# fails as "invalid device pointer". With 1 the handle is a KFD-side
+# one (hsaKmtShareMemory) and no socket is involved, which is why
+# legacy works whatever the containers share.
 #
-# The counter-evidence, which is real and unresolved: LMCache#4419
-# reports legacy=1 silently disabling the cache — a reporter ran eight
-# days and ~36k requests at a zero hit rate, the only symptom being
-# "no lookup ipc key" in a log nobody read. That is a worse failure
-# than not starting, because it looks like success.
+# Measured 2026-12-03 on snoc-thinkstation (gfx1201), ROCm 10.2,
+# exporting a tensor from one container and importing it in another
+# through torch.multiprocessing.reductions:
 #
-# Both cannot be dodged by choosing a value, so this is the value that
-# runs and `make serve-test` is the check that it is also caching: it
-# measures a repeated prefill and reads LMCache's own store/retrieve
-# counts rather than trusting /health. Run it after any change here.
+#   legacy=1, ipc shared                 ok
+#   legacy=1, nothing shared             ok
+#   legacy=0, ipc shared                 invalid device pointer
+#   legacy=0, ipc + pid shared           invalid device pointer
+#   legacy=0, nothing shared             invalid device pointer
+#   legacy=0, network shared only        ok
+#   legacy=0, ipc + network shared       ok
+#
+# The network namespace is the whole of what makes it work. Neither the
+# PID namespace nor CAP_SYS_ADMIN / SYS_PTRACE / IPC_LOCK is needed for
+# that, despite the sibling rocm-aic stack setting all of them. The earlier table here
+# varied ipc and pid and never the network, which is how 1 came to look
+# required.
+#
+# The symptoms of getting it wrong, for whoever splits the namespaces
+# again: with VMM off the LMCache server dies during register_kv_caches
+# and vLLM reports only "LMCache server did not respond to
+# register_kv_caches within 300.0s"; with VMM on the KV cache registers
+# (it goes by fd over /dev/shm, not through HIP IPC) and every store
+# then fails in Event.from_ipc_handle with hipErrorInvalidValue, while
+# /health stays green and nothing is cached.
+#
+# The PID namespace is shared too, for a different reason: it does not
+# make dma-buf IPC work, it keeps it from failing by coincidence. Two
+# things in this code key on a bare PID, and a PID is only unique
+# within its namespace:
+#
+#   the socket name   "hsa<pid>" is the exporter's getpid(). In one
+#                     network namespace, two exporters with the same
+#                     PID want the same name; the second bind fails and
+#                     so does its export.
+#   the owner check   HIP refuses a memory handle whose owner PID
+#                     equals the caller's, as "invalid device CONTEXT".
+#                     The two-container test above hit this first, with
+#                     python as PID 1 on both sides, and it reads like
+#                     a namespace problem.
+#
+# With separate PID namespaces the stack was clear of both only by
+# layout — lmcache's server is PID 1 and vLLM's EngineCore was 343 or
+# 344 in every run — which more workers or a wrapper script could
+# change. `pid: service:lmcache` on vllm removes the coincidence.
+#
+# Why 0 is not the default all the same. Six distinct cached prefixes
+# asked for at once, vLLM's own cache emptied first so each request
+# needs its own retrieve, five rounds, snoc-thinkstation:
+#
+#   legacy=0, USE_VMM_API=true       9 of 30 requests HTTP 500
+#   legacy=0, USE_VMM_API=false      8 of 30
+#   legacy=1, USE_VMM_API=true       0 of 30
+#   legacy=1, USE_VMM_API=false      0 of 30
+#
+# Each failure is LMCache's Retrieve dying in Event.from_ipc_handle
+# with hipErrorInvalidValue, and vLLM answering the client 500. Serial
+# requests before and after succeed, which is how a day of serial
+# tests called 0 working.
+#
+# The cause, found the same day: with dma-buf IPC a process can attach
+# a given HIP event only once. vLLM schedules two requests in one step
+# and they share one event; LMCache imports it for each; the second
+# import fails. It is not the socket — a bpftrace of both processes
+# shows every connect, request and fd hand-over succeeding, and exactly
+# one failure per round, each on a buffer LMCache had asked for 1.4 ms
+# earlier. It reproduces without LMCache or vLLM: two containers, one
+# torch.cuda.Event(interprocess=True), Event.from_ipc_handle twice.
+#
+#   legacy=0   first import ok   second: hipErrorInvalidValue
+#   legacy=1   first import ok   second: ok
+#
+# HSAKMT_DEBUG_LEVEL=7 names the call: "[hsaKmtMemoryVaMap]
+# DRM_AMDGPU_GEM_VA MAP failed: -22". An event is an IPC signal, which
+# is system memory, and ROCR's attach for that case (Runtime::IPCAttach,
+# the isDmabufSysMem branch) CPU-maps the imported buffer object and
+# then maps it into the GPU VM at that same address. A second import of
+# the same dma-buf is the same buffer object, so the second VA map is a
+# duplicate and the kernel refuses it. Legacy IPC registers a KFD
+# shared handle per attach and has no such limit. Read from the
+# `develop` branch of ROCR, measured on ROCm 10.2.0, libhsa-runtime64
+# 1.21.0, kernel 7.0.0-44. Importing the event again after releasing
+# it failed as well, which may be HIP's deferred signal cleanup and was
+# not chased.
+#
+# So this is a ROCR bug with a small reproducer, not a property of the
+# fleet, and it is fixed by ROCR counting attaches of one buffer or by
+# LMCache importing each event once. Until one of those ships, the
+# namespaces are shared to make 0 selectable and correct for a single
+# stream, HSA_IPC_LEGACY=0 selects it, and `make serve-test` fires
+# concurrent requests so the difference shows.
+#
+# 1 has its own counter-evidence: LMCache#4419 reports legacy=1
+# silently disabling the cache — eight days and ~36k requests at a zero
+# hit rate, the only symptom "no lookup ipc key" in a log nobody read.
+# Whichever value runs, `make serve-test` is the check that it is also
+# caching: it measures a repeated prefill and reads LMCache's own
+# store/retrieve counts rather than trusting /health. Run it after any
+# change here.
 x-hip-ipc: &hip-ipc
   HSA_ENABLE_IPC_MODE_LEGACY: "${HSA_IPC_LEGACY:-1}"
 
@@ -183,7 +284,7 @@ services:
           --host 0.0.0.0 --port 5555 \
           --l1-size-gb "$${L1_SIZE_GB}" \
           --chunk-size "$${CHUNK_SIZE}" \
-          --transport zmq \
+          --transport grpc \
           --supported-transfer-mode "$${TRANSFER_MODE}" \
           --eviction-policy LRU \
           $${L2_ARGS}
@@ -234,8 +335,14 @@ services:
     # the default is unchanged for anyone who sets nothing.
     volumes:
       - ${KV_STORE:-kv-store}:/kv-store
-    # Deliberately no `ports:`. 5555 and 9000 stay on the internal
-    # network; vllm reaches them as lmcache:5555 / lmcache:9000.
+    # The only hole in the box, and it is vLLM's: the OpenAI-compatible
+    # endpoint, bound to loopback so it is reachable from this host and
+    # not the network. Set VLLM_BIND=0.0.0.0 to drive it from another
+    # machine. It is published here because vllm joins this service's
+    # network namespace and so cannot publish anything itself. 5555 and
+    # 8080, LMCache's own, are deliberately not listed.
+    ports:
+      - "${VLLM_BIND:-127.0.0.1}:8000:8000"
     networks:
       - serving
     shm_size: ${SHM_SIZE:-16g}
@@ -253,8 +360,20 @@ services:
     # just load, or it serves whatever it happens to be holding.
     pull_policy: ${PULL_POLICY:-always}
     <<: *rocm
-    # Join lmcache's private namespace rather than the host's.
+    # Join lmcache's private namespaces rather than the host's. The IPC
+    # one is for /dev/shm; the network one is what lets dma-buf HIP IPC
+    # cross between the two — see x-hip-ipc. Do not give this service
+    # `ports:` or `networks:`: compose rejects both beside network_mode.
+    #
+    # The PID namespace goes with the network one. The socket is named
+    # after the exporter's PID alone, so once the network namespace is
+    # shared, two exporters in separate PID namespaces can ask for the
+    # same name and the second fails to bind. Sharing it makes every
+    # PID in the pair unique. The cost: lmcache's server is PID 1 of
+    # the shared namespace, so when it exits the kernel kills vLLM too.
     ipc: "service:lmcache"
+    network_mode: "service:lmcache"
+    pid: "service:lmcache"
     depends_on:
       lmcache:
         condition: service_started
@@ -307,37 +426,76 @@ services:
         # lmcache service still starts and sits idle, which costs a
         # little RAM and is worth it for a comparable baseline.
         if [ "$${KV_OFFLOAD}" = "1" ]; then
-          # lmcache.mp.use_vmm_api=false is required from LMCache
-          # v0.5.8rc1 on vLLM v0.34.0, and without it the engine does
-          # not start at all.
+          # lmcache.mp.use_vmm_api is always written, from USE_VMM_API,
+          # because leaving it out is not neutral: LMCache #6499 made
+          # fd-exported (VMM) KV memory what the connector declares when
+          # the key is absent.
           #
-          # LMCache #6499 made fd-exported (VMM) KV memory the default,
-          # so the connector now answers EXPORTS_FD when vLLM asks how
-          # it reaches device memory. v0.34.0 refuses that on ROCm —
-          # _resolve_extensible_kv_cache, `is_rocm() and
-          # kv_cache_access.needs_single_chunk()` — and raises a
-          # ValidationError on VllmConfig before serving anything:
+          # true is the default. The connector answers EXPORTS_FD when
+          # vLLM asks how it reaches device memory: vLLM turns its
+          # extensible KV cache on, and each chunk crosses as a POSIX
+          # fd over /dev/shm/lmcache_fd_5555.sock, which the two
+          # containers share through the IPC namespace. It needs three
+          # things, and all three are recent:
           #
-          #   enable_extensible_kv_cache: a KV connector ... imports the
-          #   KV cache through POSIX file descriptors, which needs it,
-          #   but on ROCm, UCX and RDMA cannot yet register
-          #   driver-mapped memory
+          #   vLLM #67577     v0.34.0 refused EXPORTS_FD on ROCm with
+          #                   "on ROCm, UCX and RDMA cannot yet register
+          #                   driver-mapped memory", raised on VllmConfig
+          #                   before serving anything. First tag with
+          #                   the fix is v0.34.1rc0.
+          #   LMCache #6626   the ROCm import side, in v0.5.8 and later.
+          #   rocm-bindings-hip in BOTH images. The LMCache image gets
+          #                   it from requirements/rocm_core.txt; the
+          #                   vLLM image installs LMCache --no-deps, so
+          #                   Dockerfile.vllm names it.
           #
-          # False makes it answer LEGACY_IPC instead, which is what this
-          # stack already does: HSA_ENABLE_IPC_MODE_LEGACY=1 above is
-          # the only mode that works cross-container here. Tracked as
-          # LMCache #6620; the ROCm VMM path (LMCache #6626, vLLM
-          # #67577) is in neither pinned tag.
+          # false makes it answer LEGACY_IPC instead, and the KV cache
+          # is shared through HIP IPC handles. That is the path this
+          # file ran before, and USE_VMM_API=false still selects it.
           #
-          # Caching works with it: `make serve-test` on snoc-think,
-          # gfx1201, is 5/5 — "LMCache stored (1) and served (2)", tiers
-          # (5 L1, 0 L2). Any hand-written --kv-transfer-config needs
-          # the key too.
-          KV_ARGS='--disable-hybrid-kv-cache-manager --kv-transfer-config {"kv_connector":"LMCacheMPConnector","kv_role":"kv_both","kv_connector_extra_config":{"lmcache.mp.host":"tcp://lmcache","lmcache.mp.port":5555,"lmcache.mp.use_vmm_api":false}}'
+          # Measured 2026-12-03, vLLM v0.34.1rc0 and LMCache v0.5.9
+          # over gRPC, Qwen2.5-3B at GPU_UTIL=0.70 with --enforce-eager,
+          # `make serve-test`. "split" is the two services in separate
+          # network namespaces, as this file was until that day:
+          #
+          #   snoc-think, gfx1201
+          #   vmm    legacy  netns   result
+          #   false  1       split   5/5  cold 0.549s warm 0.067s
+          #   true   1       split   5/5  cold 0.515s warm 0.063s
+          #   true   0       split   3/5  nothing stored
+          #   false  0       shared  5/5  cold 0.521s warm 0.069s
+          #   true   0       shared  5/5  cold 0.535s warm 0.065s
+          #
+          #   snoc-strix, gfx1151
+          #   false  1       split   5/5  cold 0.337s warm 0.082s
+          #   true   1       split   5/5  cold 0.341s warm 0.083s
+          #   false  0       shared  5/5  cold 0.334s warm 0.074s
+          #   true   0       shared  5/5  cold 0.340s warm 0.077s
+          #
+          # So VMM costs nothing measurable at this size, serially or
+          # six requests at a time (0 of 30 failed with legacy=1). It
+          # is the default because it is the path upstream is
+          # developing, not because it is faster. Every row above is
+          # one request at a time; the legacy=0 rows do not survive
+          # concurrency, for which see x-hip-ipc. The "nothing stored"
+          # row is the event import
+          # described at x-hip-ipc: VMM moves the KV memory by fd, but
+          # lmcache_driven's events still go by HIP IPC handle, so VMM
+          # alone does not make a split network namespace work.
+          #
+          # What VMM changes that is visible: vLLM sizes its extensible
+          # KV cache from measured free memory, not from GPU_UTIL alone
+          # — 2.11 GiB on the 16 GB card, 36.07 GiB on snoc-strix.
+          # Upstream's own validation of this path is gfx950 only.
+          case "$${USE_VMM_API}" in
+            true|false) ;;
+            *) echo "vllm: USE_VMM_API must be true or false, got '$${USE_VMM_API}'" >&2; exit 2 ;;
+          esac
+          KV_ARGS='--disable-hybrid-kv-cache-manager --kv-transfer-config {"kv_connector":"LMCacheMPConnector","kv_role":"kv_both","kv_connector_extra_config":{"lmcache.mp.host":"grpc://lmcache","lmcache.mp.port":5555,"lmcache.mp.use_vmm_api":'"$${USE_VMM_API}"'}}'
         else
           KV_ARGS=''
         fi
-        echo "vllm: model=$${MODEL} kv_offload=$${KV_OFFLOAD}"
+        echo "vllm: model=$${MODEL} kv_offload=$${KV_OFFLOAD} use_vmm_api=$${USE_VMM_API}"
         exec vllm serve "$${MODEL}" \
           --host 0.0.0.0 --port 8000 \
           --max-model-len "$${MAX_MODEL_LEN}" \
@@ -348,6 +506,9 @@ services:
       # 1 wires up the LMCacheMPConnector; 0 serves without KV offload
       # for a baseline. See the note in the command above.
       KV_OFFLOAD: ${KV_OFFLOAD:-1}
+      # JSON true or false, written into lmcache.mp.use_vmm_api. See
+      # the note in the command above.
+      USE_VMM_API: ${USE_VMM_API:-true}
       MODEL: ${MODEL:-Qwen/Qwen2.5-3B-Instruct}
       MAX_MODEL_LEN: ${MAX_MODEL_LEN:-8192}
       GPU_UTIL: ${GPU_UTIL:-0.90}
@@ -413,11 +574,6 @@ services:
       VLLM_SERVER_DEV_MODE: ${VLLM_DEV_MODE:-0}
     volumes:
       - ${HF_CACHE:-hf-cache}:/root/.cache/huggingface
-    # The only hole in the box: the OpenAI-compatible endpoint, bound to
-    # loopback so it is reachable from this host and not the network.
-    # Set VLLM_BIND=0.0.0.0 to drive it from another machine.
-    ports:
-      - "${VLLM_BIND:-127.0.0.1}:8000:8000"
-    networks:
-      - serving
+    # No `ports:` and no `networks:` — 8000 is published by lmcache,
+    # whose network namespace this is.
     shm_size: ${SHM_SIZE:-16g}

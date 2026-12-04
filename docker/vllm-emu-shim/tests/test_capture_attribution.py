@@ -127,6 +127,76 @@ class FakeEngineCore:
         pass
 
 
+class SamplingDevice(Device):
+    """v0.34.1rc0's executor: executing and sampling are two calls.
+
+    execute_model's result is None for a batch that still has tokens to
+    sample, and sample_tokens() — which names no batch — produces the
+    output for whichever batch was executed last. Both run on the one
+    worker, so a sample queues behind its own execute.
+    """
+
+    def execute_model(self, sched_out, non_block=False):
+        return self.pool.submit(self._execute, sched_out)
+
+    @staticmethod
+    def _execute(sched_out):
+        time.sleep(sched_out.device_s)
+        # A batch that scheduled nothing has nothing to sample.
+        return None if sched_out.total_num_scheduled_tokens > 0 else "model-output"
+
+    def sample_tokens(self, grammar_output, non_block=False):
+        future = self.pool.submit(lambda: "model-output")
+        return future if non_block else future.result()
+
+
+class FakeEngineCoreWaitHook(FakeEngineCore):
+    """The shape of v0.34.1rc0's two step paths.
+
+    No capture_iteration_details: the wait is _wait_for_output(future),
+    which is told the future and not the batch. step() waits on
+    execute_model's future and then samples with a blocking call;
+    step_with_batch_queue() waits on the future sample_tokens returned.
+    """
+
+    capture_iteration_details = None
+
+    def __init__(self, plan, queue_size):
+        super().__init__(plan, queue_size)
+        self.model_executor = SamplingDevice()
+
+    def _wait_for_output(self, future):
+        return future.result()
+
+    def step(self):
+        if not self.plan:
+            return {}, False
+        sched_out = self.plan.popleft()
+        future = self.model_executor.execute_model(sched_out, non_block=True)
+        output = self._wait_for_output(future)
+        if output is None:
+            output = self.model_executor.sample_tokens(None)
+        return {}, sched_out.total_num_scheduled_tokens > 0
+
+    def step_with_batch_queue(self):
+        queue = self.batch_queue
+        if self.plan:
+            sched_out = self.plan.popleft()
+            exec_future = self.model_executor.execute_model(sched_out, non_block=True)
+            if sched_out.total_num_scheduled_tokens > 0:
+                future = self.model_executor.sample_tokens(None, non_block=True)
+            else:
+                future = exec_future
+            queue.appendleft((future, sched_out, exec_future))
+            if len(queue) < self.batch_queue_size and self.plan:
+                return None, True
+        elif not queue:
+            return None, False
+        future, sched_out, _ = queue.pop()
+        self._wait_for_output(future)
+        return {}, True
+
+
 def batch(n_new, n_cached, device_ms, kv=0):
     new = [NewReq(f"n{i}") for i in range(n_new)]
     cached = CachedReqs([f"c{i}" for i in range(n_cached)], [kv] * n_cached)
@@ -151,13 +221,20 @@ def make_plan():
     ]
 
 
-def patched_core(name, plan, queue_size, trace_path):
+def patched_core(name, plan, queue_size, trace_path, base=FakeEngineCore):
     """A freshly patched EngineCore class writing to trace_path."""
     os.environ["VLLM_EMULATOR_TRACE_STEP_CYCLE"] = "1"
     os.environ["VLLM_EMULATOR_STEP_TRACE_OUTPUT"] = trace_path
     module = types.ModuleType(name)
-    module.EngineCore = type(name, (FakeEngineCore,), {})
+    module.EngineCore = type(name, (base,), {})
     _capture._patch_engine_core(module)
+    want = (
+        _capture.HOOK_WAIT_FOR_OUTPUT
+        if base is FakeEngineCoreWaitHook
+        else _capture.HOOK_ITERATION_DETAILS
+    )
+    got = getattr(module.EngineCore, _capture._HOOK, None)
+    assert got == want, f"{name}: hooked at {got}, expected {want}"
     return module.EngineCore(plan, queue_size)
 
 
@@ -174,9 +251,9 @@ def records_of(path):
     return [r for r in lines if "total_tokens" in r]
 
 
-def run(label, queue_size, plan):
+def run(label, queue_size, plan, base=FakeEngineCore):
     trace = tempfile.mktemp(suffix=".jsonl")
-    drain(patched_core(label.replace(" ", "_"), list(plan), queue_size, trace))
+    drain(patched_core(label.replace(" ", "_"), list(plan), queue_size, trace, base))
     return records_of(trace)
 
 
@@ -233,6 +310,28 @@ def test_zero_token_batch_skipped():
     plan = make_plan()
     plan.insert(3, SchedOut([], CachedReqs(), {}, 0, 0.0))
     check("zero-token batch skipped", run("zero", 2, plan), plan)
+
+
+def test_wait_hook_batch_queue_depth_2():
+    """v0.34.1rc0: the awaited future is sample_tokens', not execute's."""
+    plan = make_plan()
+    recs = run("wq2", 2, plan, FakeEngineCoreWaitHook)
+    check("_wait_for_output hook, batch queue depth 2", recs, plan)
+
+
+def test_wait_hook_no_batch_queue():
+    """v0.34.1rc0 step(): a None wait, then a blocking sample_tokens."""
+    plan = make_plan()
+    recs = run("wq1", 1, plan, FakeEngineCoreWaitHook)
+    check("_wait_for_output hook, no batch queue", recs, plan)
+
+
+def test_wait_hook_zero_token_batch_skipped():
+    """The batch queue waits on execute_model's own future for these."""
+    plan = make_plan()
+    plan.insert(3, SchedOut([], CachedReqs(), {}, 0, 0.0))
+    recs = run("wzero", 2, plan, FakeEngineCoreWaitHook)
+    check("_wait_for_output hook, zero-token batch skipped", recs, plan)
 
 
 def test_idle_gap_not_charged():
