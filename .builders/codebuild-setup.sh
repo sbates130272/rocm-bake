@@ -192,20 +192,56 @@ EOF
 # mutable and reused (`latest`, `<version>-<rocm>-<arch>`), so every
 # night orphans the previous image, permanently.
 #
-# Same shape as the cache rule and for the same reason — bound the
-# orphans, never expire a tag. A tagged artifact is something a
-# `wheels-publish` run or a `docker pull` may still want; an untagged
-# one is a digest nothing can name.
-ARTIFACT_LIFECYCLE=$(cat <<'EOF'
+# Rule 1 has the cache rule's shape and reason: bound the orphans.
+#
+# Rule 2 bounds the tags themselves, which rule 1 never touches. A
+# tag carries its version (`v0.34.1rc0-10.2.0-full-gfx942`), so a pin
+# bump does not reuse the old tag, it leaves it behind: one per
+# architecture per bump, for ever. On 2026-12-07 `lmcache` held 16
+# tagged images back to v0.5.6 and `vllm` 13 back to v0.33.0, about
+# 45 GiB each, and that was the only part of the registry growing
+# with time rather than with the size of the build.
+#
+# By COUNT, not by age, for the reason the cache rule is: a pin that
+# does not move for a month keeps a month-old tag that is still the
+# current one, and `sinceImagePushed` would delete it. Newest-N by
+# push time cannot do that unless N newer tags exist.
+#
+# N is two generations of every architecture. One is what a
+# `wheels-publish` run or a `docker pull` wants today; the second is
+# the previous pin, kept so a bad bump can be rolled back by tag. The
+# nightly builds one architecture and the weekly all of them, so
+# mid-week the newest tags are all gfx1201's: a current tag of a
+# weekly-only architecture is only at risk after more than N minus
+# the architecture count bumps of one image in one week.
+#
+# Wheels are unaffected: they are published from GitHub releases,
+# which are never deleted, not from here.
+ARTIFACT_ARCH_COUNT=$(sed -n 's/^ARCHES ?= //p' Makefile | wc -w)
+[ "${ARTIFACT_ARCH_COUNT}" -gt 0 ] \
+    || { echo "could not read ARCHES from the Makefile" >&2; exit 1; }
+ARTIFACT_KEEP_TAGGED=$(( 2 * ARTIFACT_ARCH_COUNT ))
+ARTIFACT_LIFECYCLE=$(cat <<EOF
 {
   "rules": [
     {
       "rulePriority": 1,
-      "description": "Keep the 3 newest untagged artifact images; a tagged ref is never expired",
+      "description": "Keep the 3 newest untagged artifact images",
       "selection": {
         "tagStatus": "untagged",
         "countType": "imageCountMoreThan",
         "countNumber": 3
+      },
+      "action": { "type": "expire" }
+    },
+    {
+      "rulePriority": 2,
+      "description": "Keep the ${ARTIFACT_KEEP_TAGGED} newest tagged images: two generations of ${ARTIFACT_ARCH_COUNT} architectures",
+      "selection": {
+        "tagStatus": "tagged",
+        "tagPatternList": ["*"],
+        "countType": "imageCountMoreThan",
+        "countNumber": ${ARTIFACT_KEEP_TAGGED}
       },
       "action": { "type": "expire" }
     }

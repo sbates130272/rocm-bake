@@ -25,13 +25,23 @@ rest of the account, and what a night costs.
 | IAM | One service role, scoped to those two and nothing else |
 
 Every repository carries a lifecycle policy that keeps the **three
-newest untagged images** and never expires a tagged one. The `*-cache`
-repositories hold BuildKit's `mode=max` exports — every intermediate
-layer, not just the ones in the final image — and the artifact
-repositories reuse mutable tags, so in both cases each push orphans its
-predecessor and without a policy they grow without bound.
+newest untagged images**. The `*-cache` repositories hold BuildKit's
+`mode=max` exports — every intermediate layer, not just the ones in
+the final image — and the artifact repositories reuse mutable tags, so
+in both cases each push orphans its predecessor and without a policy
+they grow without bound.
 
-Untagged, by count, and never a tag: all three parts are load-bearing.
+A cache repository never expires a tag. An artifact repository also
+keeps only its **newest tagged images, two generations of every
+architecture** (ten with five architectures). A tag carries its
+version, so a pin bump leaves the old tag behind, one per architecture
+per bump; by 2026-12-07 `lmcache` held 16 tagged images back to v0.5.6.
+Two generations is the current pin plus the one before it, for rolling
+back by tag. Anything older has to be rebuilt; the wheels are not
+affected, because they are published from GitHub releases.
+
+Untagged, by count, and never a cache tag: all three parts are
+load-bearing.
 
 - **Untagged is what actually accumulates.** BuildKit only ever reads
   the tagged ref, so an orphaned cache manifest is dead weight from the
