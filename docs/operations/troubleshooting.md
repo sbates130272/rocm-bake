@@ -28,8 +28,11 @@ as `ci`.
 
 If the login is there and every push is still a 401, look at the
 credential store rather than the registry. The `ci` credential is in
-`pass`, encrypted to a GPG key on a smartcard; with the card absent
-`docker-credential-pass get` fails and docker pushes anonymously. With
+`pass`, encrypted to a GPG key whose passphrase is entered at a
+terminal; from a shell with no TTY pinentry cannot prompt,
+`docker-credential-pass get` fails with "gpg: public key decryption
+failed: No such file or directory" and docker pushes anonymously. Run
+the push from an interactive terminal with `GPG_TTY=$(tty)` set. With
 a remote builder it is still the *client's* credential that is used —
 buildx forwards auth from the machine driving the build — so a node
 that can reach the registry perfectly well cannot push on its own.

@@ -220,10 +220,15 @@ avoid `snoc-gaming`.
 
 - **Anonymous read, authenticated write.** `GET /v2/_catalog` works
   from anywhere on the tailnet; a push needs the `ci` credential.
-- **That credential is in `pass`, encrypted to a smartcard GPG key.**
-  When the card is absent, `docker-credential-pass get` fails and every
-  push is a 401 — see `docs/operations/troubleshooting.md`. Nothing an
-  agent can fix; say so and stop.
+- **That credential is in `pass`, encrypted to a GPG key whose
+  passphrase is entered at a terminal.** There is no smartcard. A
+  shell with no TTY — an agent's, a cron job's — gives pinentry nowhere
+  to prompt, so `docker-credential-pass get` fails with "gpg: public
+  key decryption failed: No such file or directory" and the push is a
+  401, or dies at the cache export after the whole compile has
+  succeeded (2026-12-08; buildx still recorded the build as Completed).
+  See `docs/operations/troubleshooting.md`. An agent cannot push: print
+  the command for the user to run in their own terminal and stop.
 - **With a remote builder, the *client* supplies push credentials.**
   snoc-think can reach the registry perfectly well and still cannot
   push, because buildx forwards auth from the machine driving the
@@ -440,8 +445,9 @@ avoid `snoc-gaming`.
   The LMCache image has the package from `requirements/rocm_core.txt`;
   the vLLM image installs LMCache `--no-deps`, so `Dockerfile.vllm`
   names it. vLLM v0.34.0 refuses the fd-exporting connector on ROCm at
-  startup; v0.34.1rc0 is the first tag that does not, which is why
-  `VLLM_REF` sits on a release candidate.
+  startup; v0.34.1rc0 was the first tag that did not, and v0.35.0 is
+  the first stable release with the fix, which is where `VLLM_REF`
+  sits.
 - **`/reset_prefix_cache` answers 200 when it has refused.** vLLM will
   not reset while any KV block is in use and says so only in its log
   ("Failed to reset prefix cache because some blocks (N) are not freed
