@@ -51,15 +51,26 @@ ARG ROCM_VERSION
 ARG ROCM_VERSION_REQUIRED="${ROCM_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
 ARG PYTORCH_IMAGE=snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/pytorch:latest
 
+# No default for these either: rocm-bake.hcl is the only source and
+# bake passes every one, so a literal here is never read and goes
+# stale on the next bump. Each _REQUIRED stops a build that was not
+# passed its arg at parse time.
+ARG ATOM_REF
+ARG ATOM_REF_REQUIRED="${ATOM_REF:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+ARG RUST_VERSION
+ARG RUST_VERSION_REQUIRED="${RUST_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+ARG SCCACHE_VERSION
+ARG SCCACHE_VERSION_REQUIRED="${SCCACHE_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+
 FROM ${PYTORCH_IMAGE} AS builder
 
-ARG ATOM_REF=v0.1.11
+ARG ATOM_REF
 ARG ATOM_REPO=https://github.com/ROCm/ATOM.git
 ARG PYTORCH_ROCM_ARCH=gfx950
 ARG ROCM_VERSION
 # The channel ATOM's Cargo.toml needs: edition 2021, axum 0.8, rand 0.9.
 # Shared with Dockerfile.vllm, which builds vllm/vllm-rs on the same pin.
-ARG RUST_VERSION=1.95
+ARG RUST_VERSION
 ARG SCCACHE_WEBDAV_ENDPOINT=http://snoc-strix.fold-leaffish.ts.net:8081
 
 # Optional Cargo features for atomesh. Empty is deliberate and matches

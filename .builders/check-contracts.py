@@ -701,6 +701,63 @@ def check_nightly_chain():
                  + ("they are" if len(missing) > 1 else "it is") + " built")
 
 
+# ── 12. no Dockerfile defaults a version; each asserts it was passed ──
+VERSION_ARG_RE = re.compile(
+    r'^ARG ([A-Z0-9_]+(?:_REF|_VERSION))(=.*)?$', re.M)
+# Not versions bake pins: GIT_REF is an optional override that is empty
+# by default on purpose, VCS_REF a label bake does not pass.
+VERSION_ARG_OPTIONAL = {"GIT_REF", "VCS_REF"}
+
+
+def check_version_args_required():
+    """A version ARG has no default, and its absence stops the build.
+
+    rocm-bake.hcl is the only source of versions and bake passes every
+    one to every target that declares it. A literal default in a
+    Dockerfile is therefore never read, which is why it drifts: a bump
+    edits the bake file, the Dockerfile keeps the old string, and
+    nothing notices until someone reads it as the truth. ROCM_VERSION
+    went first (thirteen files left on 10.1), then SCCACHE_VERSION and
+    AITER_REF (three releases behind), then VLLM_REF (five files left
+    on a release candidate after the pin moved to v0.35.0).
+
+    So the rule is the same for all of them: `ARG X` with no default,
+    and in global scope `ARG X_REQUIRED="${X:?...}"`, which BuildKit
+    expands at parse time. A target that forgets to pass the arg fails
+    before any pull instead of cloning an empty ref or publishing an
+    image whose label names no version. Global scope, so the assert
+    enters no stage's environment and no cache key moves.
+    """
+    for path in sorted(ROOT.glob("docker/Dockerfile.*")):
+        text = read(path.relative_to(ROOT))
+        first = re.search(r'^FROM ', text, re.M)
+        head = text[:first.start()] if first else text
+        seen = set()
+        for m in VERSION_ARG_RE.finditer(text):
+            name = m.group(1)
+            if name in VERSION_ARG_OPTIONAL:
+                continue
+            if m.group(2):
+                fail("version-args",
+                     f"{path.name}: `{m.group(0)}` defaults a version. "
+                     f"rocm-bake.hcl is the only source; make it "
+                     f"`ARG {name}`.")
+            if name in seen:
+                continue
+            seen.add(name)
+            guard = re.search(
+                r'^ARG %s_REQUIRED="\$\{%s:\?[^}]+\}"$' % (name, name),
+                head, re.M)
+            if not guard:
+                fail("version-args",
+                     f"{path.name}: {name} is declared but nothing "
+                     f"asserts it was passed. Add, before the first "
+                     f"FROM:\n      ARG {name}\n      ARG "
+                     f"{name}_REQUIRED=\"${{{name}:?must be passed as a "
+                     f"build arg - rocm-bake.hcl is the source of "
+                     f"truth}}\"")
+
+
 def _instructions(dockerfile):
     """Yield each Dockerfile instruction with its continuations joined."""
     cur = []
@@ -835,6 +892,7 @@ def main():
     check_nightly_chain()
     check_flag_branches()
     check_max_jobs_shared()
+    check_version_args_required()
 
     if FAIL:
         print("contract violations:", file=sys.stderr)
@@ -847,8 +905,9 @@ def main():
           "repos, the buildkit pin, the sccache checksum, the cache "
           "repo list, the sccache store's budget and prune timer, "
           "the nightly's architecture chain, every "
-          "workflow's flag branches and the shared compile-job "
-          "derivation all agree")
+          "workflow's flag branches, the shared compile-job "
+          "derivation and the Dockerfiles' required version args "
+          "all agree")
     return 0
 
 

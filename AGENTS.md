@@ -71,7 +71,12 @@ avoid `snoc-gaming`.
 ## Builds
 
 - **`rocm-bake.hcl` is the only source of versions.** No Dockerfile may
-  default `ROCM_VERSION`; each asserts it was passed. `make
+  default a `_REF` or `_VERSION` arg; each declares it bare and
+  asserts in global scope, with `ARG X_REQUIRED="${X:?…}"`, that it
+  was passed, and `check-contracts.py` fails on a default or a missing
+  assert. Bake passes every one, so a literal default was never read,
+  which is how they drifted. `GIT_REF` and `VCS_REF` are the two
+  exceptions, optional by design. `make
   version-scrub` regenerates the tables in `README.md` and
   `docs/reference/bake-variables.md`, and lint fails on drift.
 - **`PUBLISHED_INPUTS=1` changes what a build reads.** Targets then

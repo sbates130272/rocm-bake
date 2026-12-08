@@ -43,6 +43,15 @@ ARG CUPY_WHEEL_IMAGE=snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/cupy-whee
 ARG ROCM_VERSION
 ARG ROCM_VERSION_REQUIRED="${ROCM_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
 
+# No default for these either: rocm-bake.hcl is the only source and
+# bake passes every one, so a literal here is never read and goes
+# stale on the next bump. Each _REQUIRED stops a build that was not
+# passed its arg at parse time.
+ARG LMCACHE_REF
+ARG LMCACHE_REF_REQUIRED="${LMCACHE_REF:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+ARG SCCACHE_VERSION
+ARG SCCACHE_VERSION_REQUIRED="${SCCACHE_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+
 FROM ${TRITON_WHEEL_IMAGE} AS tritonwheels
 FROM ${NIXL_WHEEL_IMAGE} AS nixlwheels
 FROM ${CUPY_WHEEL_IMAGE} AS cupywheels
@@ -101,7 +110,7 @@ ENV PIP_CONSTRAINT=/etc/pip-constraints.txt
 # ─── Builder ─────────────────────────────────────────────────────
 FROM deps AS builder
 
-ARG LMCACHE_REF=v0.5.9
+ARG LMCACHE_REF
 # Redeclared, not inherited: ARG does not cross a FROM, and `deps`
 # declaring it does nothing for this stage. Without this the LABEL below
 # reads "for ROCm ," and the wheel's version suffix comes out "+rocm"
@@ -413,7 +422,7 @@ RUN ls -la /wheels/
 # ─── Multi-process runtime image ─────────────────────────────────
 FROM deps AS final
 
-ARG LMCACHE_REF=v0.5.9
+ARG LMCACHE_REF
 ARG PYTORCH_ROCM_ARCH
 ARG ROCM_VERSION
 

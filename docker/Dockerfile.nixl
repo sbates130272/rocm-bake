@@ -30,13 +30,24 @@ ARG PYTORCH_IMAGE=snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/pytorch:late
 ARG ROCM_VERSION
 ARG ROCM_VERSION_REQUIRED="${ROCM_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
 
+# No default for these either: rocm-bake.hcl is the only source and
+# bake passes every one, so a literal here is never read and goes
+# stale on the next bump. Each _REQUIRED stops a build that was not
+# passed its arg at parse time.
+ARG NIXL_REF
+ARG NIXL_REF_REQUIRED="${NIXL_REF:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+ARG UCX_REF
+ARG UCX_REF_REQUIRED="${UCX_REF:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+ARG SCCACHE_VERSION
+ARG SCCACHE_VERSION_REQUIRED="${SCCACHE_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+
 FROM ${PYTORCH_IMAGE} AS builder
 
 # Latest releases at time of writing: NIXL v1.5.2 (2026-10-29), UCX
 # v1.22.0 (2026-08-03). Both are tags, not branches — a moving ref would
 # be served stale from the layer cache indefinitely.
-ARG NIXL_REF=v1.5.2
-ARG UCX_REF=v1.22.0
+ARG NIXL_REF
+ARG UCX_REF
 ARG PYTORCH_ROCM_ARCH=gfx950
 ARG ROCM_VERSION
 ARG SCCACHE_WEBDAV_ENDPOINT=http://snoc-strix.fold-leaffish.ts.net:8081

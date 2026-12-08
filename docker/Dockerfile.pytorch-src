@@ -19,7 +19,8 @@
 # Published as an artifact rather than kept in a cache mount: a cache
 # mount is per-builder, and this fleet has three.
 
-ARG PYTORCH_VERSION=2.15.0
+ARG PYTORCH_VERSION
+ARG PYTORCH_VERSION_REQUIRED="${PYTORCH_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
 ARG GIT_REF=""
 
 # Ubuntu rather than a git-specific image, to add no new upstream to

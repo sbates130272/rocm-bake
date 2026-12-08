@@ -43,14 +43,28 @@
 # `final` (runnable), and `builder`/`plugin` behind them.
 
 ARG MANYLINUX_IMAGE=quay.io/pypa/manylinux_2_28_x86_64:2026.11.14-1
-ARG PYTHON_VERSION=3.14
+ARG PYTHON_VERSION
+ARG PYTHON_VERSION_REQUIRED="${PYTHON_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+
+# No default for these either: rocm-bake.hcl is the only source and
+# bake passes every one, so a literal here is never read and goes
+# stale on the next bump. Each _REQUIRED stops a build that was not
+# passed its arg at parse time.
+ARG VLLM_REF
+ARG VLLM_REF_REQUIRED="${VLLM_REF:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+ARG RUST_VERSION
+ARG RUST_VERSION_REQUIRED="${RUST_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+ARG PYTORCH_VERSION
+ARG PYTORCH_VERSION_REQUIRED="${PYTORCH_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+ARG LLM_EMU_REF
+ARG LLM_EMU_REF_REQUIRED="${LLM_EMU_REF:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
 
 # ─── vLLM, built for no device at all ────────────────────────────
 FROM ${MANYLINUX_IMAGE} AS builder
 
 ARG PYTHON_VERSION
-ARG VLLM_REF=v0.34.1rc0
-ARG RUST_VERSION=1.95
+ARG VLLM_REF
+ARG RUST_VERSION
 # The repo's own torch version, from the CPU index rather than ROCm's.
 # setup.py imports torch on line 17 whatever the target device, so the
 # build needs one; the CPU index keeps a CUDA runtime that nothing here
