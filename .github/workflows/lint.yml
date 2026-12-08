@@ -67,10 +67,18 @@ jobs:
           #   DL3022         `COPY --from=pytorch` resolves through a
           #                  bake named context, invisible to hadolint
           #   DL3006         the base image tag comes from an ARG
+          #
+          # Pinned by tag and digest. This ran `:latest` until
+          # 2026-12-08, when v2.16.1 shipped a ShellCheck with a new
+          # warning (SC2336, `cp -r`) and failed every open pull
+          # request on a Dockerfile none of them had touched. A new
+          # linter should arrive in a commit that also fixes what it
+          # finds, not overnight.
+          hadolint=hadolint/hadolint:v2.16.1@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d
           rc=0
           for f in docker/Dockerfile.*; do
             printf '== %s\n' "$f"
-            docker run --rm -i hadolint/hadolint:latest hadolint \
+            docker run --rm -i "${hadolint}" hadolint \
               --failure-threshold warning \
               --ignore DL3008 --ignore DL3013 --ignore DL3059 \
               --ignore DL3003 --ignore DL4006 --ignore DL3022 \

@@ -279,7 +279,7 @@ RUN cp requirements/common.txt /tmp/common.txt.orig && \
 #
 # The greps are the assertion: a later LMCACHE_REF that moves either
 # cap makes the sed a no-op, and this must say so rather than pass.
-RUN cp -r requirements /opt/lmcache-image-requirements && \
+RUN cp -R requirements /opt/lmcache-image-requirements && \
     sed -i -E \
         -e 's/^opentelemetry-api >= 1\.20\.0, <= 1\.40\.0$/opentelemetry-api >= 1.20.0/' \
         -e 's/^opentelemetry-exporter-prometheus >= 0\.50b0, <= 0\.61b0$/opentelemetry-exporter-prometheus >= 0.50b0/' \
