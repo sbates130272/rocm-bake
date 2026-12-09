@@ -58,17 +58,22 @@ The role is the first argument. `standalone` is the default, because a
 single-node pool needs no master.
 
 ```bash
+# By version and architecture, not `latest`: every architecture's build
+# pushes `latest`, so it is whichever was pushed last. This is the tag
+# `make mori-check` and `make mori-serve-test` use, as MORI_TAG.
+MORI=snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/mori:${MORI_REF}-${ROCM_VERSION}-gfx1201
+
 # The node-local buffer pool.
 docker run --rm \
     --device=/dev/kfd --device=/dev/dri \
     --group-add video --security-opt seccomp=unconfined \
     --ipc=host --shm-size=16g \
     -v /run/umbp:/run/umbp \
-    snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/mori:latest standalone
+    "${MORI}" standalone
 
 # The cross-node control plane.
 docker run --rm -p 15558:15558 \
-    snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/mori:latest master
+    "${MORI}" master
 
 # What the entrypoint resolved, with no GPU and no devices.
 make mori-check                  # the binaries and their paths

@@ -1681,8 +1681,23 @@ fetch-mori-wheel: ## Fetch the MORI wheel from Zot into ./dist
 # MORI_MODE picks between them so this is one rule rather than two
 # that differ by a word.
 MORI_MODE ?= check
+
+# The image mori-check and mori-serve-test run, named by version and
+# architecture the way VLLM_TAG and LMCACHE_TAG are, never `latest`.
+# Bake pushes `mori:latest` as it does for every image, and every
+# architecture's build writes it, so it is whichever ran last. On
+# 2026-12-08 it was the gfx942 build, and mori-serve-test would have
+# started a pool built for that card on a gfx1201 host.
+#
+# SERVE_ARCH_TAG is the GPU host's own architecture, defined with the
+# serving variables below; this is recursive so it is only expanded,
+# and the host only asked, when one of these two rules runs.
+MORI_REF := $(or $(MORI_REF),$(call bake_default,MORI_REF))
+MORI_TAG ?= $(MORI_REF)-$(ROCM_VERSION)-$(SERVE_ARCH_TAG)
+MORI_IMAGE = $(REGISTRY)/$(REGISTRY_NAME)/mori:$(MORI_TAG)
+
 mori-check: ## Report the UMBP binaries in the published mori image (MORI_MODE=check|env)
-	@docker run --rm $(REGISTRY)/$(REGISTRY_NAME)/mori:latest $(MORI_MODE)
+	@docker run --rm $(MORI_IMAGE) $(MORI_MODE)
 
 # Build mori straight into GPU_HOST's docker daemon, the way serve-load
 # does for vllm and lmcache and for the same reason: with a remote
@@ -1711,13 +1726,15 @@ mori-load: builder-ensure ## Build the mori image into GPU_HOST's docker daemon
 #
 # PULL_POLICY has no equivalent here because nothing pulls — mori-load
 # puts the image in the daemon and this runs that image by its local
-# tag. Run mori-load first, or this runs whatever is already there.
+# tag, MORI_TAG. That tag carries the GPU host's architecture, so load
+# for it (`make mori-load PYTORCH_ROCM_ARCH=<the host's>`) or pull the
+# published one; an image for another card no longer stands in.
 MORI_RUN_FLAGS ?= --device=/dev/kfd --device=/dev/dri --group-add video \
                   --security-opt seccomp=unconfined --ipc=host --shm-size=8g
 mori-serve-test: ## Start a UMBP pool on GPU_HOST and check it serves
 	$(require_gpu_host)
 	@.builders/mori-test.sh --host "$(GPU_HOST)" \
-		--image "$(REGISTRY)/$(REGISTRY_NAME)/mori:latest" \
+		--image "$(MORI_IMAGE)" \
 		--run-flags "$(MORI_RUN_FLAGS)"
 
 # The build-only counterparts exist for bench.sh, which dispatches
@@ -2855,7 +2872,7 @@ list-vars: ## Show the variables these targets read, and their values
 	@printf '  $(C_CYAN)%-24s$(C_OFF) %s\n' VLLM_REF "$(VLLM_REF)"
 	@printf '  $(C_CYAN)%-24s$(C_OFF) %s\n' LMCACHE_REF "$(LMCACHE_REF)"
 	@printf '  $(C_CYAN)%-24s$(C_OFF) %s\n' CUPY_REF "$(call bake_default,CUPY_REF)  (bake)"
-	@printf '  $(C_CYAN)%-24s$(C_OFF) %s\n' MORI_REF "$(call bake_default,MORI_REF)  (bake)"
+	@printf '  $(C_CYAN)%-24s$(C_OFF) %s\n' MORI_REF "$(MORI_REF)"
 	@printf '  $(C_CYAN)%-24s$(C_OFF) %s\n' PYTORCH_ROCM_ARCH "$(PYTORCH_ROCM_ARCH)"
 	@printf '  $(C_CYAN)%-24s$(C_OFF) %s\n' ARCHES "$(ARCHES)  (what arches-* fans out over)"
 	@printf '  $(C_CYAN)%-24s$(C_OFF) %s\n' MAX_JOBS "$(if $(MAX_JOBS),$(MAX_JOBS),(derived per node from free memory))"
