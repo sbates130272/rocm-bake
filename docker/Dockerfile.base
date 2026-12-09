@@ -6,7 +6,8 @@
 # build that was not passed one at parse time, instead of going empty.
 ARG ROCM_VERSION
 ARG ROCM_VERSION_REQUIRED="${ROCM_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
-ARG PYTHON_VERSION=3.14
+ARG PYTHON_VERSION
+ARG PYTHON_VERSION_REQUIRED="${PYTHON_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
 
 # Our pruned ROCm, not AMD's dev-ubuntu-26.04 tag directly.
 #

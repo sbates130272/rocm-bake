@@ -15,8 +15,18 @@
 # manylinux_2_27.
 
 ARG MANYLINUX_IMAGE=quay.io/pypa/manylinux_2_28_x86_64:2026.11.14-1
-ARG PYTHON_VERSION=3.14
+ARG PYTHON_VERSION
+ARG PYTHON_VERSION_REQUIRED="${PYTHON_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
 ARG LMCACHE_WHEEL_IMAGE=snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/lmcache-cpu-wheel:latest
+
+# No default for these either: rocm-bake.hcl is the only source and
+# bake passes every one, so a literal here is never read and goes
+# stale on the next bump. Each _REQUIRED stops a build that was not
+# passed its arg at parse time.
+ARG VLLM_REF
+ARG VLLM_REF_REQUIRED="${VLLM_REF:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+ARG PYTORCH_VERSION
+ARG PYTORCH_VERSION_REQUIRED="${PYTORCH_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
 
 FROM ${LMCACHE_WHEEL_IMAGE} AS lmcachewheels
 
@@ -24,7 +34,7 @@ FROM ${LMCACHE_WHEEL_IMAGE} AS lmcachewheels
 FROM ${MANYLINUX_IMAGE} AS builder
 
 ARG PYTHON_VERSION
-ARG VLLM_REF=v0.34.1rc0
+ARG VLLM_REF
 ARG PYTORCH_VERSION
 ARG MAX_JOBS=
 # The largest single cc1plus measured was 2.7GB (csrc/cpu/cpu_attn.cpp,

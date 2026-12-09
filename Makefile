@@ -2493,7 +2493,8 @@ serve-stack: ## Serve vLLM + LMCache MP on GPU_HOST (KV_TIER=cpu|file, SERVE_DEV
 # through the registry: DOCKER_HOST points the --load export at the
 # host that will serve, so the images never have to be pushed. That
 # matters when they cannot be — a `pass`-stored registry credential
-# needs its GPG key, and on a locked smartcard every push is a 401 —
+# needs its GPG key, and from a shell with no TTY for the passphrase
+# prompt every push is a 401 —
 # and it is the only way to serve an image built from a working tree.
 #
 # Serve what it loads with PULL_POLICY=never, or compose pulls the

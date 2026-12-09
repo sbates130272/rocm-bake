@@ -427,10 +427,16 @@ def _check_capture() -> None:
         # sample_tokens names no batch: it samples the one last
         # executed. That is only safe to rely on while nothing new is
         # executed between a batch and its deferred sampling.
+        # What matters is the `deferred_step is None` half. The other
+        # half was scheduler.has_requests() up to v0.34.1rc0 and is
+        # scheduler.should_schedule() from v0.35.0, which is
+        # has_requests() and no idle step: stricter, so the guarantee
+        # stands. Matching one spelling failed this check on the bump.
         _check("step_with_batch_queue executes nothing while a step is "
                "deferred",
-               "if self.deferred_step is None and "
-               "self.scheduler.has_requests()" in queue_src)
+               any("if self.deferred_step is None and "
+                   f"self.scheduler.{gate}()" in queue_src
+                   for gate in ("has_requests", "should_schedule")))
         try:
             from vllm.v1.executor.abstract import Executor
 

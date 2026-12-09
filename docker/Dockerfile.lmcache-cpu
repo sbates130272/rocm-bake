@@ -14,13 +14,23 @@
 # does, not only where the ROCm base's glibc is.
 
 ARG MANYLINUX_IMAGE=quay.io/pypa/manylinux_2_28_x86_64:2026.11.14-1
-ARG PYTHON_VERSION=3.14
+ARG PYTHON_VERSION
+ARG PYTHON_VERSION_REQUIRED="${PYTHON_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+
+# No default for these either: rocm-bake.hcl is the only source and
+# bake passes every one, so a literal here is never read and goes
+# stale on the next bump. Each _REQUIRED stops a build that was not
+# passed its arg at parse time.
+ARG LMCACHE_REF
+ARG LMCACHE_REF_REQUIRED="${LMCACHE_REF:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+ARG PYTORCH_VERSION
+ARG PYTORCH_VERSION_REQUIRED="${PYTORCH_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
 
 # ─── Builder ─────────────────────────────────────────────────────
 FROM ${MANYLINUX_IMAGE} AS builder
 
 ARG PYTHON_VERSION
-ARG LMCACHE_REF=v0.5.9
+ARG LMCACHE_REF
 ARG PYTORCH_VERSION
 ARG MAX_JOBS=
 ARG SOURCE_DATE_EPOCH

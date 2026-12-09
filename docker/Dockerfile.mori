@@ -31,6 +31,15 @@ ARG BASE_IMAGE
 ARG ROCM_VERSION
 ARG ROCM_VERSION_REQUIRED="${ROCM_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
 
+# No default for these either: rocm-bake.hcl is the only source and
+# bake passes every one, so a literal here is never read and goes
+# stale on the next bump. Each _REQUIRED stops a build that was not
+# passed its arg at parse time.
+ARG MORI_REF
+ARG MORI_REF_REQUIRED="${MORI_REF:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+ARG SCCACHE_VERSION
+ARG SCCACHE_VERSION_REQUIRED="${SCCACHE_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+
 FROM ${BASE_IMAGE} AS builder
 
 # No default: rocm-bake.hcl is the only source for this ref, and an

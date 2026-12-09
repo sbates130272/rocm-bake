@@ -454,17 +454,14 @@ variable "UCX_REF" {
   default = "v1.22.0"
 }
 
-# A release candidate, on purpose: v0.34.1rc0 is the first tag with
-# vLLM #67577, which stops _resolve_extensible_kv_cache refusing
-# fd-exporting KV connectors on ROCm. Without it USE_VMM_API=true in
-# serving/docker-compose.yml raises on VllmConfig before serving.
-#
-# It is not a patch release in the usual sense: 1235 commits over
-# v0.34.0, new ROCm kernels among them. Move to v0.34.1 proper when it
-# exists. `make version-check` reads an rc pin as "ahead"; see
-# status_of() in versioncheck.py.
+# v0.35.0 is the first stable release with vLLM #67577, which stops
+# _resolve_extensible_kv_cache refusing fd-exporting KV connectors on
+# ROCm. Without it USE_VMM_API=true in serving/docker-compose.yml
+# raises on VllmConfig before serving. (v0.34.1rc0 was the first tag
+# with the fix, but v0.34.1 proper never shipped; the line jumped to
+# v0.35.0.)
 variable "VLLM_REF" {
-  default = "v0.34.1rc0"
+  default = "v0.35.0"
 }
 
 # ─── LLM-Emu — the arch-free lane ────────────────────────────────

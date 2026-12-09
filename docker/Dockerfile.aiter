@@ -25,6 +25,15 @@ ARG ROCM_VERSION_REQUIRED="${ROCM_VERSION:?must be passed as a build arg - rocm-
 ARG PYTORCH_IMAGE=snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/pytorch:latest
 ARG TRITON_WHEEL_IMAGE=snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/triton-wheel:latest
 
+# No default for these either: rocm-bake.hcl is the only source and
+# bake passes every one, so a literal here is never read and goes
+# stale on the next bump. Each _REQUIRED stops a build that was not
+# passed its arg at parse time.
+ARG AITER_REF
+ARG AITER_REF_REQUIRED="${AITER_REF:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+ARG SCCACHE_VERSION
+ARG SCCACHE_VERSION_REQUIRED="${SCCACHE_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+
 # Our ROCm 10.1 triton, as a wheelhouse for AITER's installer.
 FROM ${TRITON_WHEEL_IMAGE} AS tritonwheels
 

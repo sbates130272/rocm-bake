@@ -22,13 +22,24 @@
 ARG ROCM_VERSION
 ARG ROCM_VERSION_REQUIRED="${ROCM_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
 ARG BASE_IMAGE
+# No default for these either: rocm-bake.hcl is the only source and
+# bake passes every one, so a literal here is never read and goes
+# stale on the next bump. Each _REQUIRED stops a build that was not
+# passed its arg at parse time.
+ARG TRITON_REF
+ARG TRITON_REF_REQUIRED="${TRITON_REF:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+ARG TRITON_VERSION
+ARG TRITON_VERSION_REQUIRED="${TRITON_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+ARG SCCACHE_VERSION
+ARG SCCACHE_VERSION_REQUIRED="${SCCACHE_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+
 FROM ${BASE_IMAGE} AS builder
 
-ARG TRITON_REF=aad2a60d958f945420c5c40936b37d411fb02e89
+ARG TRITON_REF
 # The release the pinned commit belongs to, for tags and labels.
 # TRITON_REF is a bare SHA and carries no version, which is why the
 # published tag had no version component at all.
-ARG TRITON_VERSION=3.9.0
+ARG TRITON_VERSION
 # No PYTORCH_ROCM_ARCH. Triton is a compiler: it generates code for
 # whatever GPU it finds at run time, and nothing in this build consumes
 # a target architecture. The arch used to be carried here as an ARG, an

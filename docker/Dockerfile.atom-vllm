@@ -49,13 +49,21 @@ ARG ATOM_WHEEL_IMAGE=snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/atom-whee
 # build that was not passed one at parse time, instead of going empty.
 ARG ROCM_VERSION
 ARG ROCM_VERSION_REQUIRED="${ROCM_VERSION:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+# No default for these either: rocm-bake.hcl is the only source and
+# bake passes every one, so a literal here is never read and goes
+# stale on the next bump. Each _REQUIRED stops a build that was not
+# passed its arg at parse time.
+ARG VLLM_REF
+ARG VLLM_REF_REQUIRED="${VLLM_REF:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
+ARG ATOM_REF
+ARG ATOM_REF_REQUIRED="${ATOM_REF:?must be passed as a build arg - rocm-bake.hcl is the source of truth}"
 
 FROM ${ATOM_WHEEL_IMAGE} AS atomwheels
 
 FROM ${VLLM_IMAGE} AS final
 
-ARG VLLM_REF=v0.34.1rc0
-ARG ATOM_REF=v0.1.11
+ARG VLLM_REF
+ARG ATOM_REF
 ARG ATOM_REPO=https://github.com/ROCm/ATOM.git
 ARG PYTORCH_ROCM_ARCH
 ARG ROCM_VERSION
