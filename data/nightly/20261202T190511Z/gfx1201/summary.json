@@ -1,0 +1,139 @@
+{
+  "arch": "gfx1201",
+  "registry": "472426151104.dkr.ecr.us-west-2.amazonaws.com",
+  "phases": {
+    "warm": {
+      "seconds": 1460,
+      "rc": 0,
+      "cache_errors": 0
+    }
+  },
+  "cost": {
+    "instance": "xlarge",
+    "usd_per_min": 0.0798,
+    "rate_verified": true,
+    "billed_seconds": 1460,
+    "usd": 1.94
+  },
+  "metrics": {
+    "sccache": {
+      "requests": 7146,
+      "executed": 7007,
+      "hits": 6859,
+      "misses": 118,
+      "hit_rate": 98.3
+    },
+    "layer_cache": {
+      "done": 494,
+      "cached": 233,
+      "import_misses": 44,
+      "build_steps": 470,
+      "build_steps_cached": 205
+    },
+    "targets": {
+      "vllm": {
+        "seconds": 1743.6,
+        "steps": 131,
+        "cached": 50
+      },
+      "lmcache-wheel": {
+        "seconds": 1146.6,
+        "steps": 70,
+        "cached": 38
+      },
+      "atom-wheel": {
+        "seconds": 891.8,
+        "steps": 26,
+        "cached": 0
+      },
+      "pytorch": {
+        "seconds": 793.6,
+        "steps": 37,
+        "cached": 22
+      },
+      "nixl-wheel": {
+        "seconds": 779.7,
+        "steps": 38,
+        "cached": 8
+      },
+      "pytorch-wheel": {
+        "seconds": 728.1,
+        "steps": 33,
+        "cached": 8
+      },
+      "aiter-wheel": {
+        "seconds": 683.2,
+        "steps": 41,
+        "cached": 13
+      },
+      "vllm-wheel": {
+        "seconds": 535.9,
+        "steps": 9,
+        "cached": 0
+      },
+      "lmcache": {
+        "seconds": 374.5,
+        "steps": 10,
+        "cached": 0
+      },
+      "pytorch-src": {
+        "seconds": 330.4,
+        "steps": 11,
+        "cached": 0
+      },
+      "torchvision-wheel": {
+        "seconds": 327.2,
+        "steps": 19,
+        "cached": 0
+      },
+      "mori-wheel": {
+        "seconds": 206.6,
+        "steps": 10,
+        "cached": 22
+      },
+      "cupy-wheel": {
+        "seconds": 165.2,
+        "steps": 9,
+        "cached": 23
+      },
+      "triton-wheel": {
+        "seconds": 159.5,
+        "steps": 6,
+        "cached": 14
+      },
+      "pytorch-base": {
+        "seconds": 88.6,
+        "steps": 9,
+        "cached": 9
+      },
+      "rocm-runtime": {
+        "seconds": 69.3,
+        "steps": 10,
+        "cached": 4
+      },
+      "mori": {
+        "seconds": 67.0,
+        "steps": 16,
+        "cached": 22
+      }
+    },
+    "vertex_seconds": 9090.8,
+    "unattributed_seconds": 0.0
+  },
+  "footprint": {
+    "docker_root": "/var/lib/docker",
+    "disk_used_bytes": 238002786304,
+    "disk_avail_bytes": 239799721984,
+    "buildkit_store_bytes": 68860000000,
+    "mem_anon_bytes": 200056832,
+    "mem_file_bytes": 1775276032,
+    "mem_samples": 98,
+    "mem_available_min_bytes": 90845331456,
+    "mem_anon_peak_bytes": 5426925568,
+    "mem_cached_peak_bytes": 70508183552,
+    "cores": 48,
+    "mem_total_bytes": 99730972672,
+    "cgroup_memory_max": "72477573120",
+    "cgroup_cpu_max": null
+  }
+}
