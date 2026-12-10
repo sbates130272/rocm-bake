@@ -6,6 +6,7 @@ Cold and warm bake invocations on a rented CodeBuild machine, one job per archit
 
 | run | arch | cold | warm | cost | sccache | layer cache |
 | --- | --- | --- | --- | --- | --- | --- |
+| [20261210T165822Z](20261210T165822Z/) | `gfx1201` | — | 2m56s | $0.23 | — | 422/461 |
 | [20261209T151913Z](20261209T151913Z/) | `gfx1201` | — | 21m58s | $1.75 | 100% | 388/471 |
 | [20261206T131626Z](20261206T131626Z/) | `gfx1151` | — | 32m47s | $2.62 | 100% | 183/470 |
 | [20261206T131626Z](20261206T131626Z/) | `gfx1201` | — | 14m25s | $1.15 | 100% | 418/485 |
