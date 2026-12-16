@@ -1,0 +1,24 @@
+{
+ "arches": [
+  {
+   "arch": "gfx1151",
+   "file": "gfx1151.json",
+   "generated": "2026-11-30T21:21:15+00:00"
+  },
+  {
+   "arch": "gfx1201",
+   "file": "gfx1201.json",
+   "generated": "2026-11-30T21:21:06+00:00"
+  },
+  {
+   "arch": "gfx1250",
+   "file": "gfx1250.json",
+   "generated": "2026-11-30T21:21:24+00:00"
+  },
+  {
+   "arch": "gfx950",
+   "file": "gfx950.json",
+   "generated": "2026-11-30T21:20:56+00:00"
+  }
+ ]
+}
