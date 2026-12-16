@@ -315,16 +315,37 @@ variable "RUN_ID" {
   default = "dev"
 }
 
-# v0.1.30.post1 is a packaging release over v0.1.30, and the part that
-# reaches this build is the FlyDSL pin: 0.5.1 -> 0.5.3 in
-# pyproject.toml, which is where Dockerfile.aiter reads the build
-# requirements from. Its two commits are coupled — aot_cache.py drops
-# its llvm-objcopy stripping step only because 0.5.3 builds the
-# embedded AOT runtime with -g0 — so neither can be taken alone. The
-# third change adds the hipccl include path to the runtime JIT, which
-# PREBUILD_KERNELS does not cover.
+# v0.1.32 is 110 commits of main past v0.1.31, and it carries the MLA
+# decode fix (#9101) that v0.1.31.post1 existed for. None of it
+# reaches the packaging: pyproject.toml, requirements.txt and the
+# Composable Kernel submodule are identical to v0.1.31.post1's, so
+# what was established for that tag still describes this one.
+#
+# FlyDSL is 0.5.5, read from pyproject.toml by Dockerfile.aiter, with
+# a cp314 wheel on PyPI. Composable Kernel is a4ba86ca, where the
+# gfx1250 brace patch in Dockerfile.aiter finds zero matches for the
+# broken shape and the correct one present, and takes its "already
+# correct upstream" branch, as it has since v0.1.30.
+#
+# ATOM_REF v0.1.12 needs at least the v0.1.31 line: its sampler
+# imports spec_verify_pick, which v0.1.30.post1 does not have.
+#
+# The FlyDSL AOT cache was reworked in v0.1.31 -- launchers go through
+# export_to_c, a missed entry is built at launch instead of failing --
+# and each release prebuilds less: v0.1.31 kept only MoE and GEMM, and
+# v0.1.32 drops the tuned GEMM tables too unless
+# AITER_FLYDSL_AOT_PREBUILD_GEMM=1. None of that reaches the default
+# build, which is PREBUILD_KERNELS=0 and compiles nothing at package
+# time (gfx950, 2026-12-16: under two minutes with its inputs cached,
+# zero sccache requests, no ELF in the wheel). It matters to a
+# PREBUILD_KERNELS>0 build, where the ~49 minutes of FlyDSL AOT
+# recorded in Dockerfile.aiter is a v0.1.30 number.
+#
+# setup.py warns, since v0.1.31, that MAX_JOBS is deprecated in favour
+# of AITER_MAX_JOBS. Dockerfile.aiter still exports MAX_JOBS, which is
+# still honoured.
 variable "AITER_REF" {
-  default = "v0.1.30.post1"
+  default = "v0.1.32"
 }
 
 # torchvision, built from source because PyPI publishes it only as a
@@ -345,24 +366,25 @@ variable "TORCHVISION_REF" {
 # this pipeline is artifacts built against its own torch and its own
 # AITER. See docker/Dockerfile.atom for what it is and is not.
 #
-# v0.1.11 is the newest tag. Note that ATOM declares no `aiter`
+# v0.1.12 is the newest tag. Note that ATOM declares no `aiter`
 # dependency or version range at all, so nothing checks our
 # AITER_REF against what this tag expects — ATOM
 # dispatches into AITER per-op across 701 call sites, so a mismatch
 # surfaces deep in one model's path rather than at import. Unassessed,
 # deliberately: the import check in Dockerfile.atom is the first thing
-# that would catch a gross one.
+# that would catch a gross one. One floor is known, and is recorded
+# at AITER_REF.
 variable "ATOM_REF" {
-  default = "v0.1.11"
+  default = "v0.1.12"
 }
 
 # Which ATOM to build. Upstream by default; set it to a fork to build a
 # branch of ATOM without editing Dockerfile.atom.
 #
-# The reason a fork exists at all: ATOM v0.1.11's vLLM plugin still
+# The reason a fork exists at all: ATOM v0.1.12's vLLM plugin still
 # declares VLLM_COMMIT=db9527a4 / VLLM_VERSION=0.31.0 in
 # atom/plugin/vllm/vllm-version.env — unchanged since v0.1.9 — and this
-# repo pins VLLM_REF=v0.34.0, three minor releases ahead. As of 0.33,
+# repo pins VLLM_REF=v0.35.0, four minor releases ahead. As of 0.33,
 # three symbols moved and one of them also changed arity; worse, all
 # seven functions ATOM monkeypatches onto
 # vllm.v1.core.kv_cache_utils moved to kv_cache_planning while that
@@ -445,13 +467,27 @@ USE_PUB = PUBLISHED_INPUTS != ""
 # served from the layer cache indefinitely once built, so an "update"
 # would silently be a no-op. Bump them here.
 variable "NIXL_REF" {
-  default = "v1.5.2"
+  default = "v1.6.0"
 }
 
 # UCX is built from source inside Dockerfile.nixl because Ubuntu's libucx
 # is compiled without ROCm memory-type support; see the comment there.
+#
+# Moved by hand with NIXL_REF, to the UCX that NIXL release builds
+# against. NIXL v1.6.0 pins 221bb2a2 in its own contrib/Dockerfile,
+# which is v1.23.0 plus five commits on the v1.23.x branch (TCP, MLX5,
+# keepalive, CUDA IPC; none touches ROCm). The tag is taken rather
+# than the SHA because Dockerfile.nixl clones with --branch, and
+# because the rule above is tags.
+#
+# v1.23.0 changes ROCm behaviour on its own account -- memory hooks
+# for ROCm, dma-buf registration by default instead of peer-mem,
+# device-initiated IPC PUT, fixes to IPC handle caching -- and NIXL
+# v1.6.0 now sets ROCM_IPC_MIN_ZCOPY=0 on every UCX context so that
+# GPU-to-GPU RMA takes rocm_ipc. Both reach the serving stack, which
+# is to be re-measured on this pair, not assumed.
 variable "UCX_REF" {
-  default = "v1.22.0"
+  default = "v1.23.0"
 }
 
 # v0.35.0 is the first stable release with vLLM #67577, which stops

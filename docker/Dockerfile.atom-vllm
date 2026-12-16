@@ -12,8 +12,8 @@
 # so merely installing the wheel arms the plugin. That is the whole reason
 # this file carries a gate rather than just a `pip install`.
 #
-# WHY THE SKEW MATTERS. ATOM v0.1.11's plugin declares VLLM_VERSION=0.31.0;
-# this repo pins VLLM_REF=v0.34.0. The plugin reaches into ~150 distinct
+# WHY THE SKEW MATTERS. ATOM v0.1.12's plugin declares VLLM_VERSION=0.31.0;
+# this repo pins VLLM_REF=v0.35.0. The plugin reaches into ~150 distinct
 # private vLLM symbols and monkeypatches 48 call sites, and nothing upstream
 # checks the version — there is no reference to `vllm.__version__` anywhere
 # under `atom/`, and `pyproject.toml` declares no `vllm` dependency, so pip

@@ -6,7 +6,7 @@ noticed when they moved apart.
 
 ## The problem, stated precisely
 
-`ATOM_REF = v0.1.11` declares its target vLLM in
+`ATOM_REF = v0.1.12` declares its target vLLM in
 `atom/plugin/vllm/vllm-version.env`:
 
 ```
@@ -14,11 +14,12 @@ VLLM_COMMIT=db9527a46873454610df6dbedf79a36d6bf1a7f6
 VLLM_VERSION=0.31.0
 ```
 
-`VLLM_REF = v0.34.0`. Three minor releases apart. (v0.1.10 and v0.1.11 each
-left that file byte-identical to v0.1.9's, so the skew only widened.)
+`VLLM_REF = v0.35.0`. Four minor releases apart. (v0.1.10, v0.1.11 and
+v0.1.12 each left that file byte-identical to v0.1.9's, so the skew only
+widened.)
 
 Everything measured below was measured against vLLM **v0.33.0**, when this
-repo pinned it. The pin has since moved to v0.34.0 and those symbol-level
+repo pinned it. The pin has since moved to v0.35.0 and those symbol-level
 findings have not been re-measured against it; the gate in
 `docker/Dockerfile.atom-vllm` is what re-runs on every build.
 
@@ -29,7 +30,7 @@ plugin armed, vLLM 0.34.0 does not start. Platform detection dies in
 name 'register_quantization_config'`. That is why the `atom` wheel is
 published in every per-card index and left out of what `rocm-torch`
 installs — see [Install Wheels](../wheels.md#what-rocm-torch-is). The pin
-has since moved to v0.1.11, which has not been re-measured; the exclusion
+has since moved to v0.1.12, which has not been re-measured; the exclusion
 stands until it is.
 
 Nothing catches that. There is no reference to `vllm.__version__` anywhere
