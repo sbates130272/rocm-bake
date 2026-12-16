@@ -43,9 +43,9 @@ ARG SCCACHE_VERSION_REQUIRED="${SCCACHE_VERSION:?must be passed as a build arg -
 
 FROM ${PYTORCH_IMAGE} AS builder
 
-# Latest releases at time of writing: NIXL v1.5.2 (2026-10-29), UCX
-# v1.22.0 (2026-08-03). Both are tags, not branches — a moving ref would
-# be served stale from the layer cache indefinitely.
+# Both are tags, not branches — a moving ref would be served stale from
+# the layer cache indefinitely. They move together: rocm-bake.hcl
+# records which UCX each NIXL release was built against.
 ARG NIXL_REF
 ARG UCX_REF
 ARG PYTORCH_ROCM_ARCH=gfx950
@@ -290,6 +290,15 @@ RUN set -eu; \
 # Build the shared library and plugins into NIXL_HOME first. The wheel
 # build below produces its own copy, but the installed tree is what
 # wheel_add_ucx_plugins.py reads the NIXL plugins from.
+#
+# -Drocm_path changed meaning at v1.6.0. Through v1.5.2 it only fed
+# the UCX unit tests, which are off here, so it was inert. It now
+# requests HIP support for the libfabric plugin, and the root
+# meson.build then requires hipify-perl whether or not that plugin is
+# built: without it on PATH, setup fails at "Program 'hipify-perl' not
+# found". The keep-toolchain prune profile leaves it in /opt/rocm/bin;
+# `minimal` removes it. There is no libfabric here, so the plugin is
+# skipped and the option still changes nothing in the wheel.
 #
 # -Dwerror=false overrides the project's own `werror=true` default.
 # NIXL's src/core/sync.h calls absl::Mutex::ReaderUnlock, which Ubuntu

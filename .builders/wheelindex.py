@@ -103,7 +103,7 @@ METAPACKAGE = "rocm-torch"
 # published index on snoc-thinkstation. docs/architecture/atom-vllm-skew.md
 # has the version arithmetic and already warned that "pip installs any
 # pairing happily"; this is what stops it doing so. The pin has since
-# moved to v0.1.11 and has not been re-measured, so the exclusion stays.
+# moved to v0.1.12 and has not been re-measured, so the exclusion stays.
 #
 # No image in this repo ships that pairing either: the vllm image does
 # not install atom at all, and atom-vllm sets ATOM_DISABLE_VLLM_PLUGIN=1

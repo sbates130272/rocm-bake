@@ -1581,8 +1581,8 @@ fetch-atom-wheel: ## Fetch the ATOM wheel (and atomesh) from Zot into ./dist
 	@ls -la dist/wheels/ dist/atomesh
 
 # ─── vLLM + the ATOM plugin ──────────────────────────────────────
-# ATOM v0.1.11's plugin still targets vLLM 0.31.0; this repo pins
-# v0.34.0. These targets exist so that pairing is buildable, gated and
+# ATOM v0.1.12's plugin still targets vLLM 0.31.0; this repo pins
+# v0.35.0. These targets exist so that pairing is buildable, gated and
 # measured rather than assumed. See docs/architecture/atom-vllm-skew.md
 # and docker/Dockerfile.atom-vllm.
 #
