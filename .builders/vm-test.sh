@@ -9,17 +9,28 @@
 # place the gfx1250 wheels are executed at all, because no machine we
 # have carries that card.
 #
-# Five stages, named as .builders/vmsite.py names them. Two run:
+# Five stages, named as .builders/vmsite.py names them. Three run
+# unless told otherwise:
 #
 #   install      the runtime package, the wheels, and torch computing
 #                on the card
 #   vllm         vLLM alone: /health, then one completion
+#   lmcache      vLLM with LMCache's MP server behind it: one prefix
+#                prefilled twice, and LMCache's own log saying it
+#                stored the blocks and gave them back
 #
-# and three are recorded as skipped: lmcache, nixl-nvme, nixl-nvmeof.
-# They are the plan, and the fleet already carries the NVMe and the
-# NVMe-oF target they need, but each stands on vLLM serving and that
-# has not been seen to happen on this card yet. Writing them first
-# would be three stages nobody has run on top of one nobody has passed.
+# and two run when STAGES names them, the L2 tiers:
+#
+#   nixl-nvme    the same, with LMCache's NIXL adapter writing to the
+#                guest's NVMe: stored, both processes restarted, and
+#                the prefix served back off the drive
+#   nixl-nvmeof  the same again on a namespace reached over RDMA
+#
+# All five pass in a guest on snoc-strix, in about nine minutes
+# (2026-12-16). The last two are not in the default because each
+# starts two engines and nobody has timed that on a hosted runner,
+# where one start has taken six minutes; the default moves when a
+# dispatch that names them has passed there.
 #
 # A summary is written whatever happens, to ${OUT}/summary.json, and
 # the exit status is 1 if any stage failed. A check that fails stops
@@ -32,7 +43,8 @@
 #   ARCH             gfx1250. The emulator models no other generation.
 #   INDEX_URL        the pip index the wheels are installed from
 #   MODEL            a model small enough for 1 GiB of emulated VRAM
-#   STAGES           which of the stages to run (default: install vllm)
+#   STAGES           which of the stages to run
+#                    (default: install vllm lmcache)
 #   STARTUP_TIMEOUT  seconds vLLM may take to answer /health
 #   GPU_UTIL         vLLM's --gpu-memory-utilization (default 0.8)
 #   VLLM_EXTRA_ARGS  further flags for `vllm serve`, space separated
@@ -46,7 +58,7 @@ ROCM_SERIES="${ROCM_SERIES:-10.2}"
 INDEX_URL="${INDEX_URL:-https://sbates130272.github.io/rocm-bake/data/wheels/rocm${ROCM_SERIES}/${ARCH}/}"
 MODEL="${MODEL:-nickypro/tinyllama-15M}"
 CTX="${CTX:-256}"
-STAGES="${STAGES:-install vllm}"
+STAGES="${STAGES:-install vllm lmcache}"
 
 # LMCache stores whole chunks and never a partial one, so the shared
 # prefix below has to span several. The serving stack uses 256 tokens;
@@ -58,38 +70,41 @@ L1_SIZE_GB="${L1_SIZE_GB:-1}"
 LMCACHE_PORT="${LMCACHE_PORT:-5555}"
 LMCACHE_API_PORT="${LMCACHE_API_PORT:-8080}"
 # The attention backend the lmcache stage names; see the comment where
-# it is passed. "auto" restores vLLM's own choice, which on ROCm with
-# a KV connector is AITER's and cannot run a head-size-48 model.
+# it is passed. "auto" restores vLLM's own choice, which on ROCm is
+# AITER's and cannot prefill a long prompt on a head-size-48 model.
 ATTN_BACKEND="${ATTN_BACKEND:-TRITON_ATTN}"
+# Whether the connector exports KV memory by fd (true) or by HIP IPC
+# handle (false). False here, where the serving stack has true, and
+# not by preference; see the comment where it is passed.
+USE_VMM_API="${USE_VMM_API:-false}"
 # Words, not tokens, and deliberately more than CHUNK_SIZE tokens'
 # worth: a prefix shorter than one chunk is never stored, and the
 # stage would then fail against a working cache.
 PREFIX_WORDS="${PREFIX_WORDS:-200}"
 GPU_UTIL="${GPU_UTIL:-0.8}"
 # Per ATTEMPT, not for the stage. An engine that is going to come up
-# does so in 47-97s in a guest on snoc-strix and in 300-350s on a
-# hosted runner, which has fewer and slower cores; one that is stuck
-# sits past 1500s. 600 is above every start that has worked and well
-# below every stall, so it separates the two rather than timing a
-# slow one out.
+# does so in 48-55s in a guest on snoc-strix and has needed 300-360s
+# on a hosted runner, which has fewer and slower cores; one that is
+# stuck does not recover. 600 is above every start that has worked,
+# so it separates the two rather than timing a slow one out.
 STARTUP_TIMEOUT="${STARTUP_TIMEOUT:-600}"
-# A stuck start is not retried in hope: it has a signature, and
-# restarting the engine clears it. Measured 2026-11-24, sampling a
-# start every 20s from the host:
+# A second engine when the first is stuck, because a stuck one has a
+# signature and a fresh process does not inherit it: the guest spins
+# a core, the emulator is idle, and the translator's diagnostic count
+# stops at 781 where a good start walks it to 7077.
 #
-#   ELAPSED   QEMU%   ROCJITSU%   DIAGS  HEALTH
-#        2s  104.72%    100.27%     781       -
-#       25s  107.92%      0.01%     781       -   <- stuck
-#       47s   15.06%    100.37%    7077      UP
-#
-# The guest spins a core while the emulator is idle and the
-# translator's diagnostic count is frozen at 781; a start that clears
-# it walks that count to 7077. The state lasted 20s here and has
-# lasted past 1500s elsewhere, on roughly 1 start in 8 on this node
-# and 1 hosted run in 5. Nothing we pass changes its odds, so the
-# stage takes another engine instead of failing the run.
+# The cause is the queue eviction described at
+# HSA_USERPTR_FOR_PAGED_MEM below, and with that set no start has
+# stuck: twelve in twelve reached /health on 2026-12-16, three of
+# them with compaction forced throughout. The retry stays as the
+# bound on whatever else can evict a queue -- the card has 1 GiB, and
+# the kernel evicts for a full card too -- so that it costs one
+# attempt and not the job. An engine that EXITS is not retried.
 SERVE_ATTEMPTS="${SERVE_ATTEMPTS:-2}"
-REQUEST_TIMEOUT="${REQUEST_TIMEOUT:-900}"
+# One request. In a guest on snoc-strix a 16-token completion takes
+# 29s and a 200-word prefill 6s; a hosted runner has taken 620-893s
+# for the completion, which is why this is not 900.
+REQUEST_TIMEOUT="${REQUEST_TIMEOUT:-1200}"
 PORT="${PORT:-8000}"
 VENV="${VENV:-${HOME}/venv}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -106,6 +121,52 @@ export LD_LIBRARY_PATH="/opt/rocm/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 # (gfx1250v0) is not in the runtime package. With this set, a GEMM on
 # the card matches the CPU's.
 export TORCH_BLAS_PREFER_HIPBLASLT=0
+# The emulator does not survive the guest kernel evicting a process's
+# queues, and this keeps the kernel from having a reason to.
+#
+# By default the runtime takes its system memory as ordinary user
+# pages and registers them with the GPU as a userptr. Those pages are
+# movable, so when the guest compacts memory it migrates them, the MMU
+# notifier invalidates the registration, and KFD evicts every queue
+# the process has and restores them a few milliseconds later:
+#
+#   compact_zone -> migrate_pages -> try_to_migrate_one
+#     -> __mmu_notifier_invalidate_range_start
+#     -> amdgpu_amdkfd_evict_userptr -> kgd2kfd_quiesce_mm
+#     -> kfd_process_evict_queues     ... kfd_process_restore_queues
+#
+# A card carries on from there. rocjitsu c1beef0 does not: after the
+# restore it consumes nothing more from that process and sits idle,
+# with work still in the rings. Read out of a hung engine, 2026-12-16:
+#
+#   compute queue   write 353   read 271    82 dispatches never taken
+#   utility queue   write  37   read  36    one PM4 never taken
+#   evicted_ms      67                      one eviction, restored
+#
+# and the runtime then spins forever in the first call that waits on
+# the device, which for vLLM is the load of the sampler's kernel:
+#
+#   hipModuleLoadDataEx -> hsa_executable_freeze -> RegionMemory::Freeze
+#     -> GpuAgent::InvalidateCodeCaches -> AqlQueue::ExecutePM4
+#     -> hsa_signal_wait_scacquire -> InterruptSignal::WaitRelaxed
+#
+# That is the hang this lane was parked on, and why it looked random:
+# it needs the guest to compact while an engine has work queued. The
+# one start that hung unprovoked that day was the first after the
+# install; the eleven after it did not, with no eviction in any.
+# `echo 1 > /proc/sys/vm/compact_memory` during a start produced it
+# at the first attempt, in vLLM and in a ten-line torch loop alike.
+#
+# With this set the runtime takes that memory from KFD instead, and
+# compaction no longer reaches it. Same day, same guest, compaction
+# forced sixteen times through each start: three starts in three
+# reached /health with no eviction, where the one without this hung
+# after nineteen.
+#
+# A workaround for an emulator bug and not a setting to copy: on a
+# card the default is the right one. HSA_USERPTR_FOR_PAGED_MEM=1 in
+# the environment puts it back, for anyone re-checking a new rocjitsu.
+export HSA_USERPTR_FOR_PAGED_MEM="${HSA_USERPTR_FOR_PAGED_MEM:-0}"
 
 mkdir -p "${OUT}/stages"
 
@@ -150,11 +211,12 @@ apt() { sudo DEBIAN_FRONTEND=noninteractive apt-get "$@"; }
 # is how a user installs it, the import fails with "libnixl.so: cannot
 # open shared object file". The library is present, under the nixl
 # package's own directory; only the path is wrong. Measured against
-# lmcache 0.5.8+rocm10.2.0 on 2026-11-24.
+# lmcache 0.5.8+rocm10.2.0 on 2026-11-24, and the same of 0.5.9 on
+# 2026-12-16.
 #
 # The fix belongs in docker/Dockerfile.lmcache, making that RPATH
-# $ORIGIN-relative. Until then this makes the NIXL tiers reachable
-# here. Harmless when the directory is absent.
+# $ORIGIN-relative. Until then this is what lets the nixl-* stages
+# load the adapter at all. Harmless when the directory is absent.
 add_nixl_libs() {
     local d
     for d in "${VENV}"/lib/python*/site-packages/.nixl_rocm.mesonpy.libs; do
@@ -181,11 +243,13 @@ add_nixl_libs() {
 #
 # In that order because the last one is vLLM's wrapper -- "Engine core
 # initialization failed. See root cause above" -- and the first is the
-# root cause it means. import_utils.py is left out: vLLM probes for a
-# CUDA nixl_ep on every start, fails, warns and carries on.
+# root cause it means. Two probes are left out, because every start
+# makes them, fails, warns and carries on, and their tracebacks would
+# otherwise be the "first error" of a start that failed for another
+# reason: vLLM's for a CUDA nixl_ep, and torchvision's for torchcodec.
 errors_in() {
     grep -aE '(Error|Exception): ' "$1" 2> /dev/null \
-        | grep -av 'import_utils.py' \
+        | grep -avE "import_utils.py|No module named '(torchcodec|nixl_ep[a-z0-9_]*)'|No usable nixl_ep" \
         | sed -E 's/^\([A-Za-z]+ pid=[0-9]+\) [A-Z]+ [0-9-]+ [0-9:]+ \[[^]]+\] //' \
         | awk '!seen[$0]++' | cut -c1-400
 }
@@ -531,88 +595,162 @@ EOF
     PREFILL_SECONDS=$(since "${t0}")
 }
 
-stage_lmcache() {
-    begin lmcache
-    local t0 lm_pid prefix cold warm hits_before hits_after reset stored got nokey body
-    t0=$(now)
+# ─── the cache server, shared by the stages that put one behind vLLM ─
+CACHE_PID=""
+# ", locked" once the L1 arena is, for the check's detail.
+CACHE_LOCKED=""
+
+# cache_up <log> [lmcache args...] -> 0 once /healthcheck answers.
+cache_up() {
+    local log="$1" mlock=()
+    shift
     add_nixl_libs
 
     # The MP server first: vLLM's connector dials it at engine start
     # and the engine does not come up without it.
     #
-    # L1 only here (no --l2-adapter), which is the serving stack's
-    # KV_TIER=cpu. The L2 tiers are the nixl-* stages below.
+    # L1 only unless the caller adds an --l2-adapter: the lmcache stage
+    # is the serving stack's KV_TIER=cpu, and the nixl-* stages add one.
+    #
+    # --transport grpc: the default from LMCache v0.5.9, which
+    #   deprecates zmq. The connector's host below is grpc:// to match;
+    #   the URL scheme is what picks the client, so the two ends have
+    #   to agree.
+    # --l1-mlock: the L1 arena is the server's own memory, pinned for
+    #   the GPU, so HSA_USERPTR_FOR_PAGED_MEM does not reach it and
+    #   compaction can still migrate it -- which evicts the server's
+    #   queues, and the emulator does not come back from that; see the
+    #   note at the top of this file. Locked, and with
+    #   compact_unevictable_allowed off, compaction leaves it alone.
+    #   The server refuses the flag unless the sysctl is 0.
+    CACHE_LOCKED=""
+    if sudo -n sysctl -q -w vm.compact_unevictable_allowed=0 > /dev/null 2>&1; then
+        mlock=(--l1-mlock)
+        CACHE_LOCKED=", locked"
+    else
+        echo "  could not set vm.compact_unevictable_allowed; L1 is left movable"
+    fi
     HSA_ENABLE_IPC_MODE_LEGACY=1 \
         setsid nohup "${VENV}/bin/lmcache" server \
             --host 127.0.0.1 --port "${LMCACHE_PORT}" \
             --l1-size-gb "${L1_SIZE_GB}" \
             --chunk-size "${CHUNK_SIZE}" \
-            --transport zmq \
+            --transport grpc \
             --supported-transfer-mode lmcache_driven \
-            --eviction-policy LRU > "${OUT}/lmcache.log" 2>&1 &
-    lm_pid=$!
+            --eviction-policy LRU "${mlock[@]}" "$@" > "${log}" 2>&1 &
+    CACHE_PID=$!
 
     for _ in $(seq 1 30); do
         curl -fsS -m 5 "http://127.0.0.1:${LMCACHE_API_PORT}/healthcheck" \
-            > /dev/null 2>&1 && break
+            > /dev/null 2>&1 && return 0
+        kill -0 "${CACHE_PID}" 2> /dev/null || return 1
         sleep 5
     done
-    if curl -fsS -m 5 "http://127.0.0.1:${LMCACHE_API_PORT}/healthcheck" \
-            > /dev/null 2>&1; then
-        check pass "lmcache server" "zmq :${LMCACHE_PORT}, chunk ${CHUNK_SIZE}, L1 ${L1_SIZE_GB}GB"
+    return 1
+}
+
+# Asked first, because a server that is told to stop can finish what
+# it still owes its L2; then not asked. Reaped here for the reason
+# serve_down gives.
+cache_down() {
+    [ -n "${CACHE_PID}" ] || return 0
+    kill -TERM -- "-${CACHE_PID}" 2> /dev/null || true
+    for _ in $(seq 1 15); do
+        kill -0 "${CACHE_PID}" 2> /dev/null || break
+        sleep 1
+    done
+    kill -KILL -- "-${CACHE_PID}" 2> /dev/null || true
+    wait "${CACHE_PID}" 2> /dev/null || true
+    CACHE_PID=""
+}
+
+# cached_engine_up <log> -> serve_up, with the MP connector.
+cached_engine_up() {
+    # lmcache.mp.use_vmm_api=false, where serving/docker-compose.yml
+    # has true, and the card is why. True exports the KV cache by file
+    # descriptor, which vLLM does only from its extensible KV cache,
+    # and serve_once turns that off because it cannot fit 1 GiB. Asked
+    # for both, vLLM v0.35.0 stops on VllmConfig before it serves:
+    #
+    #     enable_extensible_kv_cache: a KV connector (e.g.
+    #     LMCacheMPConnector with lmcache.mp.use_vmm_api) imports the
+    #     KV cache through POSIX file descriptors, which needs it, but
+    #     it is disabled.
+    #
+    # False makes the connector hand over a HIP IPC handle instead,
+    # which is also why HSA_ENABLE_IPC_MODE_LEGACY is set on both
+    # processes. So this stage covers the path the serving stack ran
+    # until v0.35.0, not the one it runs now; the fd path needs a card
+    # with more than the 3 GiB that cache keeps free.
+    # --attention-backend, because the one vLLM picks cannot prefill
+    # this model. On ROCm with AITER installed vLLM v0.35.0 selects
+    # ROCM_AITER_UNIFIED_ATTN, with a connector or without one -- the
+    # vllm stage logs the same choice. AITER's gfx1250 prefill kernel
+    # is a gluon kernel that does gl.arange(0, HEAD_SIZE_Q), and
+    # tinyllama-15M's head size is 48:
+    #
+    #     aiter/ops/triton/attention/unified_attention.py, in
+    #     _unified_attention_kernel_2d_gfx1250
+    #     triton.compiler.errors.CompilationError: at 176:13
+    #     Shape element 0 must be a power of 2
+    #
+    # The vllm stage does not meet it, because four tokens of prompt
+    # never reach that kernel. The 200 words this stage prefills do:
+    # the engine dies on the first request and every later one answers
+    # 500, including /reset_prefix_cache. Measured against AITER
+    # 0.1.32 on 2026-12-16; on v0.34.0 it took a connector to select
+    # this backend at all, so it has become easier to meet, not
+    # harder. VLLM_ROCM_USE_AITER_MHA=0 does not help: it gates
+    # ROCM_AITER_FA, a different backend.
+    #
+    # A real bug in what the wheels serve on this card with a head
+    # size that is not a power of two, and not worked around by
+    # changing the model: TRITON_ATTN is named here so that the stage
+    # can test the cache, which is what it is for. ATTN_BACKEND=auto
+    # shows the bug.
+    local attn=()
+    [ "${ATTN_BACKEND}" = auto ] || attn=(--attention-backend "${ATTN_BACKEND}")
+    HSA_ENABLE_IPC_MODE_LEGACY=1 serve_up "$1" \
+        "${attn[@]}" \
+        --disable-hybrid-kv-cache-manager \
+        --kv-transfer-config \
+        "{\"kv_connector\":\"LMCacheMPConnector\",\"kv_role\":\"kv_both\",\"kv_connector_extra_config\":{\"lmcache.mp.host\":\"grpc://127.0.0.1\",\"lmcache.mp.port\":${LMCACHE_PORT},\"lmcache.mp.use_vmm_api\":${USE_VMM_API}}}"
+}
+
+# How a stage that could not get its cache server or its engine ends.
+# stage_abort <check name> <log the reason is in>
+stage_abort() {
+    local body
+    body=$(errors_in "$2" | head -n 1)
+    if [ "$1" = "lmcache server" ]; then
+        check fail "$1" "no healthcheck: ${body:-nothing logged}"
     else
-        check fail "lmcache server" \
-            "no healthcheck in 150s: $(errors_in "${OUT}/lmcache.log" | head -n 1)"
-        kill -KILL -- "-${lm_pid}" 2> /dev/null || true
+        check fail "$1" \
+            "${body:-${SERVE_ATTEMPTS} engine(s), each stuck past ${STARTUP_TIMEOUT}s}"
+    fi
+    serve_down
+    cache_down
+    quiet_log "$2"
+}
+
+stage_lmcache() {
+    begin lmcache
+    local t0 prefix cold warm hits_before hits_after reset stored got nokey
+    t0=$(now)
+
+    if cache_up "${OUT}/lmcache.log"; then
+        check pass "lmcache server" "grpc :${LMCACHE_PORT}, chunk ${CHUNK_SIZE}, L1 ${L1_SIZE_GB}GB${CACHE_LOCKED}"
+    else
+        stage_abort "lmcache server" "${OUT}/lmcache.log"
         metric seconds "$(since "${t0}")"
         return
     fi
 
-    # lmcache.mp.use_vmm_api=false is required from LMCache v0.5.8rc1
-    # on vLLM v0.34.0: LMCache #6499 made fd-exported KV memory the
-    # default, and v0.34.0 refuses that on ROCm, raising on VllmConfig
-    # before it serves anything. False makes the connector answer
-    # LEGACY_IPC instead, which is also why HSA_ENABLE_IPC_MODE_LEGACY
-    # is set. The whole reasoning is in serving/docker-compose.yml.
-    # --attention-backend, because a KV connector changes which one
-    # vLLM picks and the one it falls to cannot run this model.
-    # get_attn_backend_list_for_device in vllm/platforms/rocm.py:
-    #
-    #     if not use_kv_connector:
-    #         backends.append(AttentionBackendEnum.ROCM_ATTN)
-    #     if is_aiter_found_and_supported():
-    #         backends.append(AttentionBackendEnum.ROCM_AITER_UNIFIED_ATTN)
-    #
-    # so a connector drops ROCM_ATTN -- which the vllm stage uses and
-    # which serves this model -- and selection falls to AITER's. Its
-    # gfx1250 prefill kernel is a gluon kernel that does
-    # gl.arange(0, HEAD_SIZE_Q), and tinyllama-15M's head size is 48:
-    #
-    #     aiter/ops/triton/attention/unified_attention.py, in
-    #     _unified_attention_kernel_2d_gfx1250
-    #     triton.compiler.errors.CompilationError: at 172:13
-    #     Shape element 0 must be a power of 2
-    #
-    # The engine dies on the first request and every later one answers
-    # 500, including /reset_prefix_cache. VLLM_ROCM_USE_AITER_MHA=0
-    # does not help: it gates ROCM_AITER_FA, a different entry in that
-    # list. Naming TRITON_ATTN keeps the stage on the backend the vllm
-    # stage already proves, so the two differ only by the connector.
-    if HSA_ENABLE_IPC_MODE_LEGACY=1 serve_up "${OUT}/vllm-lmcache.log" \
-            --attention-backend "${ATTN_BACKEND}" \
-            --disable-hybrid-kv-cache-manager \
-            --kv-transfer-config \
-            "{\"kv_connector\":\"LMCacheMPConnector\",\"kv_role\":\"kv_both\",\"kv_connector_extra_config\":{\"lmcache.mp.host\":\"tcp://127.0.0.1\",\"lmcache.mp.port\":${LMCACHE_PORT},\"lmcache.mp.use_vmm_api\":false}}"
-    then
+    if cached_engine_up "${OUT}/vllm-lmcache.log"; then
         metric startup_s "$(since "${t0}")"
         check pass "vLLM with the MP connector" "/health after $(since "${t0}")s"
     else
-        body=$(errors_in "${OUT}/vllm-lmcache.log" | head -n 1)
-        check fail "vLLM with the MP connector" \
-            "${body:-${SERVE_ATTEMPTS} engine(s), each stuck past ${STARTUP_TIMEOUT}s}"
-        serve_down
-        kill -KILL -- "-${lm_pid}" 2> /dev/null || true
-        quiet_log "${OUT}/vllm-lmcache.log"
+        stage_abort "vLLM with the MP connector" "${OUT}/vllm-lmcache.log"
         metric seconds "$(since "${t0}")"
         return
     fi
@@ -630,6 +768,19 @@ stage_lmcache() {
 
     # Empty vLLM's own GPU prefix cache, or the second request is
     # served from VRAM and proves nothing about LMCache.
+    #
+    # Not before every block is free: vLLM will not reset while one is
+    # in use, answers 200 all the same, and says so only in its log.
+    # The second request is then vLLM's own hit and the stage reads
+    # "stored but served none" against a working cache. The same wait
+    # is in .builders/serve-test.sh, for the same reason.
+    for _ in $(seq 1 30); do
+        case "$(curl -fsS -m 10 "http://127.0.0.1:${PORT}/metrics" 2>/dev/null \
+            | awk '/^vllm:kv_cache_usage_perc/ { print $2; exit }')" in
+            0|0.0|"") break ;;
+        esac
+        sleep 2
+    done
     hits_before=$(curl -fsS -m 10 "http://127.0.0.1:${PORT}/metrics" 2>/dev/null \
         | awk '/^vllm:prefix_cache_hits_total/ { print $2; exit }')
     if curl -fsS -m 30 -X POST "http://127.0.0.1:${PORT}/reset_prefix_cache" \
@@ -657,7 +808,7 @@ stage_lmcache() {
     fi
 
     serve_down
-    sleep 5
+    cache_down
 
     # Ask LMCache, not the clock. The timing above can be moved by
     # vLLM's own caching; these lines are LMCache saying it stored the
@@ -684,10 +835,219 @@ stage_lmcache() {
             "no store line in its log; prefix may be shorter than one ${CHUNK_SIZE}-token chunk"
     fi
 
-    kill -TERM -- "-${lm_pid}" 2> /dev/null || true
-    sleep 2
-    kill -KILL -- "-${lm_pid}" 2> /dev/null || true
     quiet_log "${OUT}/vllm-lmcache.log"
+    metric seconds "$(since "${t0}")"
+}
+
+# ─── the L2 tiers ────────────────────────────────────────────────
+#
+# One stage body for both, because the tier is the same and only the
+# device under it differs: LMCache's nixl_native adapter writing files
+# through NIXL's POSIX plugin, on a filesystem on the guest's own NVMe
+# (nixl-nvme) or on a namespace a NIC's server exports over RDMA
+# (nixl-nvmeof).
+#
+# The proof is a restart. L1 is the server's memory, so a new server
+# has none of it, and a new engine has no prefix cache: a prefix that
+# comes back after both were replaced can only have come off the
+# device. The read-back's own log says which tier answered --
+# "3/3 retained keys (0 L1, 3 L2)" -- and that line is the verdict.
+#
+# nixl_native and not the other two NIXL adapters: it survives a
+# restart, as nixl_store does not (AGENTS.md, Serving), and it needs
+# no pool sized in advance.
+
+# The block device of the first controller on <transport> whose model
+# starts <model>. The model is checked because the caller is about to
+# put a filesystem on what this prints: run by mistake on a machine
+# with a drive of its own, it finds nothing.
+l2_device() {
+    local c
+    for c in /sys/class/nvme/nvme*; do
+        [ -r "${c}/transport" ] || continue
+        [ "$(cat "${c}/transport")" = "$1" ] || continue
+        case "$(cat "${c}/model" 2> /dev/null)" in
+            "$2"*) ;;
+            *) continue ;;
+        esac
+        [ -b "/dev/$(basename "${c}")n1" ] || continue
+        printf '/dev/%sn1\n' "$(basename "${c}")"
+        return 0
+    done
+    return 1
+}
+
+# The fabrics namespace. serving/vm-fleet.xml's second NIC is not a
+# network card but an NVMe-oF target inside the NIC's server, at
+# 192.168.200.1:4420. The guest image gives that NIC a mesh address
+# like any other, and nothing answers there, so it is given one on the
+# target's subnet. The target answers no ARP either: without the
+# neighbour entry `nvme connect` fails with "rdma connection
+# establishment failed (-104)". Address, link address and NQN are the
+# server's defaults, as qemu-minimal's rocm_xio_setup role has them.
+NVMEOF_NIC="${NVMEOF_NIC:-rocm-ernic1}"
+NVMEOF_ADDR="${NVMEOF_ADDR:-192.168.200.1}"
+nvmeof_connect() {
+    l2_device rdma "rocm-ernic" > /dev/null && return 0
+    sudo -n modprobe nvme-fabrics \
+        && sudo -n modprobe nvme-rdma \
+        && sudo -n ip link set "${NVMEOF_NIC}" up \
+        && sudo -n ip addr replace 192.168.200.10/24 dev "${NVMEOF_NIC}" \
+        && sudo -n ip neigh replace "${NVMEOF_ADDR}" lladdr 02:00:00:00:c0:01 \
+            dev "${NVMEOF_NIC}" nud permanent \
+        && sudo -n nvme connect -t rdma -a "${NVMEOF_ADDR}" -s 4420 -n nvmet-test \
+        || return 1
+    for _ in $(seq 1 10); do
+        l2_device rdma "rocm-ernic" > /dev/null && return 0
+        sleep 1
+    done
+    return 1
+}
+
+# l2_mount <device> <mountpoint> -> a filesystem of this user's on it
+l2_mount() {
+    mountpoint -q "$2" && return 0
+    # nodiscard: a discard of the whole device is the slow part of a
+    # mkfs on a namespace an emulator serves, and it frees nothing.
+    sudo -n mkfs.ext4 -q -F -E nodiscard "$1" \
+        && sudo -n mkdir -p "$2" \
+        && sudo -n mount "$1" "$2" \
+        && sudo -n chown "$(id -u):$(id -g)" "$2"
+}
+
+# stage_l2 <stage> <transport> <model> <what the device is>
+stage_l2() {
+    local stage="$1" transport="$2" model="$3" what="$4"
+    begin "${stage}"
+    local t0 t1 dev mnt store l2 prefix cold warm files size tiers n1 n2 got
+    t0=$(now)
+    mnt="/mnt/kv-${stage}"
+    store="${mnt}/nixl-native"
+    : > "${OUT}/${stage}-device.log"
+
+    if [ "${transport}" = rdma ] && ! nvmeof_connect >> "${OUT}/${stage}-device.log" 2>&1; then
+        check fail "${what}" \
+            "nvme connect to ${NVMEOF_ADDR}:4420 over ${NVMEOF_NIC}: $(tail -n 1 "${OUT}/${stage}-device.log")"
+        metric seconds "$(since "${t0}")"
+        return
+    fi
+    if dev=$(l2_device "${transport}" "${model}") \
+        && l2_mount "${dev}" "${mnt}" >> "${OUT}/${stage}-device.log" 2>&1 \
+        && mkdir -p "${store}"; then
+        check pass "${what}" \
+            "${dev}, $(lsblk -dn -o SIZE "${dev}" | tr -d ' '), ext4 at ${mnt}"
+    else
+        check fail "${what}" \
+            "${dev:-no ${transport} controller whose model starts \"${model}\"} $(tail -n 1 "${OUT}/${stage}-device.log")"
+        metric seconds "$(since "${t0}")"
+        return
+    fi
+
+    # use_direct_io false, as serving/docker-compose.yml has it.
+    # max_capacity_gb is the adapter's own ceiling and not a
+    # reservation; one long prompt on this model is about a megabyte.
+    l2="{\"type\":\"nixl_native\",\"backend\":\"POSIX\",\"backend_params\":{\"file_path\":\"${store}\",\"use_direct_io\":\"false\"},\"max_capacity_gb\":1}"
+
+    # ── store ──
+    if cache_up "${OUT}/lmcache-${stage}.store.log" \
+            --l2-store-policy=default "--l2-adapter=${l2}"; then
+        check pass "lmcache server" \
+            "nixl_native over NIXL's POSIX plugin, L1 ${L1_SIZE_GB}GB${CACHE_LOCKED}"
+    else
+        stage_abort "lmcache server" "${OUT}/lmcache-${stage}.store.log"
+        metric seconds "$(since "${t0}")"
+        return
+    fi
+    if cached_engine_up "${OUT}/vllm-${stage}.store.log"; then
+        metric startup_s "$(since "${t0}")"
+        check pass "vLLM with the MP connector" "/health after $(since "${t0}")s"
+    else
+        stage_abort "vLLM with the MP connector" "${OUT}/vllm-${stage}.store.log"
+        metric seconds "$(since "${t0}")"
+        return
+    fi
+
+    prefix=$(new_prefix)
+    timed_prefill "${prefix}"
+    cold="${PREFILL_SECONDS}"
+    if [ "${PREFILL_CODE}" = 200 ]; then
+        check pass "first prefill" "${cold}s (stores the prefix)"
+        metric computed_s "${cold}"
+    else
+        check fail "first prefill" \
+            "HTTP ${PREFILL_CODE}: $(head -c 200 "${OUT}/lmcache-reply.json")"
+    fi
+
+    # L2 is fed through L1 and after it, so the store's answer is not
+    # the device's. Wait for the files, and for their number to stop
+    # moving, before taking the server away from under the write.
+    # Newer than the stage, so that a second run in one guest does not
+    # count the first one's.
+    files=0
+    for _ in $(seq 1 30); do
+        n1=$(find "${store}" -type f -name '*.data' \
+            -newer "${OUT}/${stage}-device.log" 2> /dev/null | wc -l)
+        [ "${n1}" -gt 0 ] && [ "${n1}" = "${files}" ] && break
+        files="${n1}"
+        sleep 2
+    done
+    serve_down
+    cache_down
+    quiet_log "${OUT}/vllm-${stage}.store.log"
+    sync
+    size=$(du -sh "${store}" 2> /dev/null | cut -f1)
+    if [ "${files}" -gt 0 ]; then
+        check pass "blocks on the device" "${files} file(s), ${size}, under ${store}"
+    else
+        check fail "blocks on the device" \
+            "nothing under ${store}: $(errors_in "${OUT}/lmcache-${stage}.store.log" | head -n 1)"
+        metric seconds "$(since "${t0}")"
+        return
+    fi
+
+    # ── read back, with both processes new ──
+    t1=$(now)
+    if ! cache_up "${OUT}/lmcache-${stage}.read.log" \
+            --l2-store-policy=default "--l2-adapter=${l2}"; then
+        stage_abort "lmcache server" "${OUT}/lmcache-${stage}.read.log"
+        metric seconds "$(since "${t0}")"
+        return
+    fi
+    if cached_engine_up "${OUT}/vllm-${stage}.read.log"; then
+        check pass "both restarted on the same store" "/health after $(since "${t1}")s"
+    else
+        stage_abort "both restarted on the same store" "${OUT}/vllm-${stage}.read.log"
+        metric seconds "$(since "${t0}")"
+        return
+    fi
+
+    timed_prefill "${prefix} Answer briefly."
+    warm="${PREFILL_SECONDS}"
+    [ "${PREFILL_CODE}" = 200 ] && metric cached_s "${warm}"
+    serve_down
+    cache_down
+    quiet_log "${OUT}/vllm-${stage}.read.log"
+
+    # "(0 L1, 3 L2)", from the last prefetch the new server answered.
+    tiers=$(grep -aoE '\([0-9]+ L1, [0-9]+ L2\)' \
+        "${OUT}/lmcache-${stage}.read.log" 2> /dev/null | tail -n 1)
+    n1=$(printf '%s' "${tiers}" | sed -nE 's/^\(([0-9]+) L1.*/\1/p')
+    n2=$(printf '%s' "${tiers}" | sed -nE 's/.* ([0-9]+) L2\)$/\1/p')
+    got=$(grep -acE 'Retrieved [0-9]+' \
+        "${OUT}/lmcache-${stage}.read.log" 2> /dev/null || true)
+    if [ "${PREFILL_CODE}" != 200 ]; then
+        check fail "second prefill" \
+            "HTTP ${PREFILL_CODE}: $(head -c 200 "${OUT}/lmcache-reply.json")"
+    elif [ "${n2:-0}" -gt 0 ] && [ "${got:-0}" -gt 0 ]; then
+        check pass "served from L2 after the restart" \
+            "${n2} chunk(s) from L2, ${n1:-0} from L1; prefill ${cold}s -> ${warm}s"
+    elif [ "${got:-0}" -gt 0 ]; then
+        check fail "served, but not from L2" \
+            "${tiers:-no tier line}: a restarted server has no L1 to serve from"
+    else
+        check fail "nothing came back from L2" \
+            "${files} file(s) on the device and no retrieve: $(errors_in "${OUT}/lmcache-${stage}.read.log" | head -n 1)"
+    fi
     metric seconds "$(since "${t0}")"
 }
 
@@ -713,14 +1073,18 @@ else
     stage_lmcache
 fi
 
-# The NIXL L2 tiers. Both need lmcache.lmcache_nixl, which the
-# published wheel ships but cannot load outside the image: its RPATH
-# is the build container's /opt/venv path, so libnixl.so is not found
-# in a venv anywhere else. Measured on 2026-11-24 against
-# lmcache 0.5.8+rocm10.2.0 from the public index.
+# The model strings are the emulated devices': QEMU's own NVMe, and
+# the namespace rocm-ernic's server exports.
 for s in nixl-nvme nixl-nvmeof; do
-    skip_stage "${s}" "not written yet" \
-        "needs lmcache_nixl, whose RPATH points at the build container"
+    if ! wanted "${s}"; then
+        skip_stage "${s}" "not selected"
+    elif failed install || [ ! -x "${VENV}/bin/lmcache" ]; then
+        skip_stage "${s}" "not run" "the install stage left no lmcache to start"
+    elif [ "${s}" = nixl-nvme ]; then
+        stage_l2 "${s}" pcie "QEMU NVMe" "the guest's NVMe"
+    else
+        stage_l2 "${s}" rdma "rocm-ernic" "an NVMe-oF namespace over RDMA"
+    fi
 done
 
 say "summary"

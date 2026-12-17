@@ -10,10 +10,12 @@
 # is gfx1250 and cannot be anything else; serving/vm-fleet.xml records
 # what the emulator says when asked for another.
 #
-# Two stages run, install and vLLM alone; .builders/vm-test.sh says why
-# the three cache stages after them are recorded as skipped. Every time
-# this produces is the emulator's on four shared cores and measures no
-# card.
+# Three stages run: install, vLLM alone, and vLLM with LMCache's MP
+# server behind it. The two NIXL stages after them, the L2 tiers on
+# the guest's NVMe and on an NVMe-oF namespace, run when a dispatch
+# names them; .builders/vm-test.sh says why they are not in the
+# default yet. Every time this produces is the emulator's on four
+# shared cores and measures no card.
 name: VM — gfx1250 wheels on an emulated GPU
 
 on:
@@ -21,10 +23,11 @@ on:
   # to a Dockerfile cannot change what this installs until the wheels
   # are next published.
   #
-  # No schedule and no push to main yet, on purpose: vLLM has not been
-  # seen to reach /health on this card, and a nightly that is red from
-  # its first run teaches people to ignore it. Add the schedule when a
-  # run has passed, after the weekly publish so it tests new wheels.
+  # No schedule and no push to main yet, on purpose: a nightly that is
+  # red from its first run teaches people to ignore it. All three
+  # stages pass in a guest on a fleet node; add the schedule when they
+  # have passed on a hosted runner too, after the weekly publish so it
+  # tests new wheels.
   pull_request:
     paths:
       - ".builders/vm-test.sh"
@@ -39,9 +42,9 @@ on:
         required: false
         default: 'nickypro/tinyllama-15M'
       stages:
-        description: 'Stages to run, space separated'
+        description: 'Stages to run, space separated: install vllm lmcache nixl-nvme nixl-nvmeof'
         required: false
-        default: 'install vllm'
+        default: 'install vllm lmcache'
 
 permissions:
   contents: read
@@ -54,9 +57,10 @@ jobs:
   vm:
     name: Serve in a guest
     runs-on: ubuntu-latest
-    # Not measured on a hosted runner yet. In a guest on a fleet node
-    # the install took 42 seconds; vLLM's startup on an interpreted GPU
-    # is the unknown, and vm-test.sh gives it 25 minutes of this.
+    # In a guest on a fleet node all three stages take about five
+    # minutes. A hosted runner is much slower -- it has needed
+    # 300-360 s for one engine start and up to 893 s for one
+    # completion -- and the lmcache stage has not run there yet.
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -78,11 +82,12 @@ jobs:
           cp .builders/vm-test.sh dist/vm-guest/
           cp -r serving/vm-platform dist/vm-guest/
 
-      # Pinned to a release, both of them. The action's major tag moved
-      # its default qemu-tool from 2.x to 3.x inside v2, and a fleet
-      # XML is tied to the qemu-tool that reads it: 3.x refuses
-      # elements 2.x read, and 2.1.0 refuses the <devices> block this
-      # fleet is built on. Move the two pins and serving/vm-fleet.xml
+      # Pinned to a release, both of them. The action's major tag has
+      # moved its default qemu-tool twice inside v2, to 3.x and then to
+      # 4.x, and a fleet XML is tied to the qemu-tool that reads it:
+      # 3.x refuses elements 2.x read, 2.1.0 refuses the <devices>
+      # block this fleet is built on, and <vm-peer-mmio> is unknown
+      # before 4.0.0. Move the two pins and serving/vm-fleet.xml
       # together.
       #
       # gpu: required, because the job is about the GPU: the step
@@ -91,9 +96,9 @@ jobs:
       # module parameters at teardown, pass or fail.
       - name: Boot the guest
         id: fleet
-        uses: sbates130272/qemu-tool-action@v2.2.0
+        uses: sbates130272/qemu-tool-action@v2.5.0
         with:
-          qemu-tool-version: '3.0.0'
+          qemu-tool-version: '4.0.0'
           xml: serving/vm-fleet.xml
           gpu: required
           diagnostics: true
@@ -103,7 +108,7 @@ jobs:
 
       - name: Serve through the published wheels
         id: test
-        uses: sbates130272/qemu-tool-action@v2.2.0
+        uses: sbates130272/qemu-tool-action@v2.5.0
         with:
           operation: exec
           copy: |
@@ -111,7 +116,7 @@ jobs:
           env: |
             ARCH=gfx1250
             MODEL=${{ inputs.model || 'nickypro/tinyllama-15M' }}
-            STAGES=${{ inputs.stages || 'install vllm' }}
+            STAGES=${{ inputs.stages || 'install vllm lmcache' }}
             QEMU_TOOL=${{ steps.fleet.outputs.qemu-tool-version }}
             RUN_URL=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
             RUN_SHA=${{ github.sha }}
@@ -160,7 +165,7 @@ jobs:
       - name: Tear down
         id: down
         if: always() && steps.fleet.outputs.stack-dir != ''
-        uses: sbates130272/qemu-tool-action@v2.2.0
+        uses: sbates130272/qemu-tool-action@v2.5.0
         with:
           operation: down
 
