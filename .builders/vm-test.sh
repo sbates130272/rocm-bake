@@ -24,7 +24,8 @@
 #   nixl-nvmeof  the same again on a namespace reached over RDMA
 #
 # All five pass in a guest on snoc-strix in about twelve minutes, and
-# on a hosted runner in twenty-four (run 50134881230, 2026-12-17).
+# have passed twice on hosted runners, in 24 minutes and in 48
+# (runs 50134881230 and 50151753451, 2026-12-17).
 #
 # A summary is written whatever happens, to ${OUT}/summary.json, and
 # the exit status is 1 if any stage failed. A check that fails stops
@@ -95,10 +96,11 @@ GPU_UTIL="${GPU_UTIL:-0.8}"
 VRAM_MB="${VRAM_MB:-4096}"
 # Per ATTEMPT, not for the stage. With the extensible KV cache on, an
 # engine that is going to come up does so in 85-120s in a guest on
-# snoc-strix and did in 166-190s on a hosted runner (2026-12-17);
-# sizing that cache is a warmup of real prefills and costs a third on
-# top. One that is stuck does not recover. Not tighter on one day's
-# numbers: the lane before this one needed 300-453s there.
+# snoc-strix; sizing that cache is a warmup of real prefills and
+# costs a third on top. Hosted runners differ by a factor of two:
+# 166-190s on an AMD EPYC 9V45 and 352-453s on an Intel Xeon 8573C,
+# the same day and the same commit. One that is stuck does not
+# recover. 900 is twice the slowest start seen.
 STARTUP_TIMEOUT="${STARTUP_TIMEOUT:-900}"
 # A second engine when the first is stuck, because a stuck one has a
 # signature and a fresh process does not inherit it: the guest spins
@@ -114,9 +116,9 @@ STARTUP_TIMEOUT="${STARTUP_TIMEOUT:-900}"
 # engine that EXITS is not retried.
 SERVE_ATTEMPTS="${SERVE_ATTEMPTS:-2}"
 # One request. A 16-token completion takes 27-30s in a guest on
-# snoc-strix and took 114s on a hosted runner; a 200-word prefill, 6s
-# and 22s. Not tighter on one day's numbers: the lane before this one
-# took 620-893s for the completion there.
+# snoc-strix and took 114s and 217s on the two hosted runners; a
+# 200-word prefill, 6s, and 22s and 40s. Not tighter on two runs:
+# the lane before this one took 620-893s for the completion there.
 REQUEST_TIMEOUT="${REQUEST_TIMEOUT:-1200}"
 PORT="${PORT:-8000}"
 VENV="${VENV:-${HOME}/venv}"

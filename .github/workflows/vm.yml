@@ -22,10 +22,11 @@ on:
   # are next published.
   #
   # No schedule and no push to main yet. All five stages have passed
-  # on a hosted runner once (run 50134881230, 2026-12-17, 27 minutes),
-  # and once is not a record: a nightly that goes red for the lane's
-  # own reasons teaches people to ignore it. When it gets a schedule,
-  # after the weekly publish, so that it tests new wheels.
+  # on a hosted runner twice (runs 50134881230 and 50151753451,
+  # 2026-12-17), and twice is not a record: a nightly that goes red
+  # for the lane's own reasons teaches people to ignore it. When it
+  # gets a schedule, after the weekly publish, so that it tests new
+  # wheels.
   pull_request:
     paths:
       - ".builders/vm-test.sh"
@@ -55,10 +56,11 @@ jobs:
   vm:
     name: Serve in a guest
     runs-on: ubuntu-latest
-    # Five stages took 27 minutes on a hosted runner and take twelve
-    # in a guest on a fleet node. 150 is room for a run several times
-    # slower than that, and not for every bound in vm-test.sh at once:
-    # a run in which every engine is stuck is ended here.
+    # Five stages took 27 minutes on one hosted runner and 50 on
+    # another, an AMD EPYC 9V45 and an Intel Xeon 8573C, and take
+    # twelve in a guest on a fleet node. 150 is three times the slower
+    # of those, and not room for every bound in vm-test.sh at once: a
+    # run in which every engine is stuck is ended here.
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
