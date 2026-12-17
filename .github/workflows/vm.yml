@@ -57,11 +57,14 @@ jobs:
   vm:
     name: Serve in a guest
     runs-on: ubuntu-latest
-    # In a guest on a fleet node all three stages take about five
+    # In a guest on a fleet node all three stages take about six
     # minutes. A hosted runner is much slower -- it has needed
-    # 300-360 s for one engine start and up to 893 s for one
-    # completion -- and the lmcache stage has not run there yet.
-    timeout-minutes: 120
+    # 300-450 s for one engine start and up to 893 s for one
+    # completion -- and none of the cache stages has passed there.
+    # 150 is what the three stages can take if every engine needs its
+    # second attempt and every request its whole timeout, so that a
+    # bad run ends with a summary and not with the job being killed.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -82,6 +85,22 @@ jobs:
           cp .builders/vm-test.sh dist/vm-guest/
           cp -r serving/vm-platform dist/vm-guest/
 
+      # What the guest's driver needs before it can load, and does not
+      # carry: the discovery blob belongs to the rocjitsu build serving
+      # the device, so that image makes it. The action's GPU step does
+      # this too, and then loads the driver with 1 GiB of VRAM; the
+      # lane loads it itself with more, and vm-test.sh says why at
+      # gpu_up. `gap` is the set a guest that has the packaged blobs
+      # needs, which this guest image is.
+      - name: GPU firmware
+        run: |
+          image=$(sed -n 's:.*<rocjitsu-ref>\(.*\)</rocjitsu-ref>.*:\1:p' serving/vm-fleet.xml)
+          test -n "${image}" || { echo "::error::no <rocjitsu-ref> in serving/vm-fleet.xml"; exit 1; }
+          docker run --rm --entrypoint /bin/sh "${image}" -c \
+            'python3 /usr/local/bin/vfio_guest_firmware.py --generation gfx1250 --set gap --output /out >&2 && tar -cf - -C /out .' \
+            > dist/vm-guest/gpu-firmware.tar
+          tar -tf dist/vm-guest/gpu-firmware.tar | grep -x './ip_discovery.bin'
+
       # Pinned to a release, both of them. The action's major tag has
       # moved its default qemu-tool twice inside v2, to 3.x and then to
       # 4.x, and a fleet XML is tied to the qemu-tool that reads it:
@@ -90,17 +109,18 @@ jobs:
       # before 4.0.0. Move the two pins and serving/vm-fleet.xml
       # together.
       #
-      # gpu: required, because the job is about the GPU: the step
-      # fails unless the guest's card ends bound, and says which state
-      # it was left in. diagnostics: the guest's whole dmesg, lspci and
-      # module parameters at teardown, pass or fail.
+      # gpu: false, though the job is about the GPU: the action would
+      # load the driver with the guest image's 1 GiB, and it can only
+      # be loaded once. The install stage loads it and fails there if
+      # the card does not bind. diagnostics: the guest's whole dmesg,
+      # lspci and module parameters at teardown, pass or fail.
       - name: Boot the guest
         id: fleet
         uses: sbates130272/qemu-tool-action@v2.5.0
         with:
           qemu-tool-version: '4.0.0'
           xml: serving/vm-fleet.xml
-          gpu: required
+          gpu: false
           diagnostics: true
           # The image pulls had no limit before 2.2.0. Without one a
           # stalled registry holds the runner until the job's own.

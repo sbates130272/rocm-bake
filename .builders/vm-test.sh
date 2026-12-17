@@ -12,8 +12,8 @@
 # Five stages, named as .builders/vmsite.py names them. Three run
 # unless told otherwise:
 #
-#   install      the runtime package, the wheels, and torch computing
-#                on the card
+#   install      the driver loaded on the emulated card, the runtime
+#                package, the wheels, and torch computing on the card
 #   vllm         vLLM alone: /health, then one completion
 #   lmcache      vLLM with LMCache's MP server behind it: one prefix
 #                prefilled twice, and LMCache's own log saying it
@@ -26,8 +26,8 @@
 #                the prefix served back off the drive
 #   nixl-nvmeof  the same again on a namespace reached over RDMA
 #
-# All five pass in a guest on snoc-strix, in about nine minutes
-# (2026-12-16). The last two are not in the default because each
+# All five pass in a guest on snoc-strix, in about twelve minutes
+# (2026-12-17). The last two are not in the default because each
 # starts two engines and nobody has timed that on a hosted runner,
 # where one start has taken six minutes; the default moves when a
 # dispatch that names them has passed there.
@@ -42,11 +42,17 @@
 # Env:
 #   ARCH             gfx1250. The emulator models no other generation.
 #   INDEX_URL        the pip index the wheels are installed from
-#   MODEL            a model small enough for 1 GiB of emulated VRAM
+#   MODEL            a model small enough to interpret: every kernel
+#                    it runs is emulated
 #   STAGES           which of the stages to run
 #                    (default: install vllm lmcache)
 #   STARTUP_TIMEOUT  seconds vLLM may take to answer /health
 #   GPU_UTIL         vLLM's --gpu-memory-utilization (default 0.8)
+#   VRAM_MB          VRAM the driver is loaded with, when this script
+#                    loads it (default 4096); see gpu_up
+#   EXTENSIBLE_KV    auto, on or off: vLLM's extensible KV cache
+#   USE_VMM_API      auto, true or false: KV transfer by fd or by handle
+#   ATTN_BACKEND     the attention backend named to vLLM, or auto
 #   VLLM_EXTRA_ARGS  further flags for `vllm serve`, space separated
 #   OUT              where logs and summary.json go (default: ./out)
 #   RUN_URL, RUN_SHA, QEMU_TOOL   recorded in the summary, not used
@@ -69,25 +75,37 @@ CHUNK_SIZE="${CHUNK_SIZE:-64}"
 L1_SIZE_GB="${L1_SIZE_GB:-1}"
 LMCACHE_PORT="${LMCACHE_PORT:-5555}"
 LMCACHE_API_PORT="${LMCACHE_API_PORT:-8080}"
-# The attention backend the lmcache stage names; see the comment where
-# it is passed. "auto" restores vLLM's own choice, which on ROCm is
-# AITER's and cannot prefill a long prompt on a head-size-48 model.
+# The attention backend every engine is started with; see the comment
+# in serve_once. "auto" restores vLLM's own choice, which on ROCm is
+# AITER's and cannot prefill on a head-size-48 model.
 ATTN_BACKEND="${ATTN_BACKEND:-TRITON_ATTN}"
-# Whether the connector exports KV memory by fd (true) or by HIP IPC
-# handle (false). False here, where the serving stack has true, and
-# not by preference; see the comment where it is passed.
-USE_VMM_API="${USE_VMM_API:-false}"
+# vLLM's extensible KV cache, and with it the way a connector hands
+# the KV cache over. Both follow the card unless told otherwise: on
+# EXTENSIBLE_KV_MIN_GB or more the cache is left on and the connector
+# exports by file descriptor, which is what the serving stack does;
+# below that the cache is turned off and the connector falls back to
+# a HIP IPC handle. serve_once and cached_engine_up say why.
+EXTENSIBLE_KV="${EXTENSIBLE_KV:-auto}"
+EXTENSIBLE_KV_MIN_GB="${EXTENSIBLE_KV_MIN_GB:-4}"
+USE_VMM_API="${USE_VMM_API:-auto}"
 # Words, not tokens, and deliberately more than CHUNK_SIZE tokens'
 # worth: a prefix shorter than one chunk is never stored, and the
 # stage would then fail against a working cache.
 PREFIX_WORDS="${PREFIX_WORDS:-200}"
 GPU_UTIL="${GPU_UTIL:-0.8}"
+# Megabytes of VRAM the driver is loaded with, when this script is the
+# one that loads it; see gpu_up. 4096 is the least that leaves the
+# extensible KV cache anything, and what it costs is the emulator's
+# memory on the host: 1.3 GiB at this size, 5.3 GiB at 8192, beside a
+# guest of 8 GiB on a runner that has 16.
+VRAM_MB="${VRAM_MB:-4096}"
 # Per ATTEMPT, not for the stage. An engine that is going to come up
-# does so in 48-55s in a guest on snoc-strix and has needed 300-360s
-# on a hosted runner, which has fewer and slower cores; one that is
-# stuck does not recover. 600 is above every start that has worked,
-# so it separates the two rather than timing a slow one out.
-STARTUP_TIMEOUT="${STARTUP_TIMEOUT:-600}"
+# does so in 85-120s in a guest on snoc-strix with the extensible KV
+# cache on, a third longer than without it, because sizing that cache
+# is a warmup of real prefills. A hosted runner needed 300-450s
+# without it, so it will want about 600 with; one that is stuck does
+# not recover. 900 is above every start there is reason to expect.
+STARTUP_TIMEOUT="${STARTUP_TIMEOUT:-900}"
 # A second engine when the first is stuck, because a stuck one has a
 # signature and a fresh process does not inherit it: the guest spins
 # a core, the emulator is idle, and the translator's diagnostic count
@@ -97,9 +115,9 @@ STARTUP_TIMEOUT="${STARTUP_TIMEOUT:-600}"
 # HSA_USERPTR_FOR_PAGED_MEM below, and with that set no start has
 # stuck: twelve in twelve reached /health on 2026-12-16, three of
 # them with compaction forced throughout. The retry stays as the
-# bound on whatever else can evict a queue -- the card has 1 GiB, and
-# the kernel evicts for a full card too -- so that it costs one
-# attempt and not the job. An engine that EXITS is not retried.
+# bound on whatever else can evict a queue -- the kernel evicts for a
+# full card too -- so that it costs one attempt and not the job. An
+# engine that EXITS is not retried.
 SERVE_ATTEMPTS="${SERVE_ATTEMPTS:-2}"
 # One request. In a guest on snoc-strix a 16-token completion takes
 # 29s and a 200-word prefill 6s; a hosted runner has taken 620-893s
@@ -121,8 +139,9 @@ export LD_LIBRARY_PATH="/opt/rocm/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 # (gfx1250v0) is not in the runtime package. With this set, a GEMM on
 # the card matches the CPU's.
 export TORCH_BLAS_PREFER_HIPBLASLT=0
-# The emulator does not survive the guest kernel evicting a process's
-# queues, and this keeps the kernel from having a reason to.
+# The emulator loses a queue that the guest kernel takes away and
+# gives back while a process is waiting on it, and this keeps the
+# kernel from having a reason to.
 #
 # By default the runtime takes its system memory as ordinary user
 # pages and registers them with the GPU as a userptr. Those pages are
@@ -131,37 +150,42 @@ export TORCH_BLAS_PREFER_HIPBLASLT=0
 # the process has and restores them a few milliseconds later:
 #
 #   compact_zone -> migrate_pages -> try_to_migrate_one
-#     -> __mmu_notifier_invalidate_range_start
-#     -> amdgpu_amdkfd_evict_userptr -> kgd2kfd_quiesce_mm
-#     -> kfd_process_evict_queues     ... kfd_process_restore_queues
+#     -> amdgpu_amdkfd_evict_userptr -> kfd_process_evict_queues
+#     -> mes_v12_1_remove_hw_queue, once for each queue
+#   amdgpu_amdkfd_restore_userptr_worker -> kfd_process_restore_queues
+#     -> mes_v12_1_add_hw_queue, once for each queue
 #
-# A card carries on from there. rocjitsu c1beef0 does not: after the
-# restore it consumes nothing more from that process and sits idle,
-# with work still in the rings. Read out of a hung engine, 2026-12-16:
+# rocjitsu c1beef0 answers both. But a queue that is added back with
+# packets already in it is not looked at until its doorbell is written
+# again, and a process that is waiting for those packets has no reason
+# to write it. So it waits for ever, with the emulator idle. Read out
+# of a hung engine on 2026-12-16:
 #
 #   compute queue   write 353   read 271    82 dispatches never taken
 #   utility queue   write  37   read  36    one PM4 never taken
 #   evicted_ms      67                      one eviction, restored
 #
-# and the runtime then spins forever in the first call that waits on
-# the device, which for vLLM is the load of the sampler's kernel:
-#
 #   hipModuleLoadDataEx -> hsa_executable_freeze -> RegionMemory::Freeze
 #     -> GpuAgent::InvalidateCodeCaches -> AqlQueue::ExecutePM4
 #     -> hsa_signal_wait_scacquire -> InterruptSignal::WaitRelaxed
 #
-# That is the hang this lane was parked on, and why it looked random:
-# it needs the guest to compact while an engine has work queued. The
-# one start that hung unprovoked that day was the first after the
-# install; the eleven after it did not, with no eviction in any.
-# `echo 1 > /proc/sys/vm/compact_memory` during a start produced it
-# at the first attempt, in vLLM and in a ten-line torch loop alike.
+# That is the hang this lane was parked on, and it is not vLLM's.
+# Measured in a torch loop on 2026-12-17, with compaction forced: a
+# loop that waits after each operation stops at the first eviction, 2
+# packets pending; the same loop that never waits is evicted ten times
+# and carries on, because its next submission rings the doorbell; and
+# a loop that polls instead of waiting, and rings the doorbell once
+# when it has stalled for 5 s, completes 0.03 s later, twice in two.
+#
+# It looked random because it needs the guest to compact at the wrong
+# moment. The one start that hung unprovoked on the 16th was the first
+# after the install; the eleven after it did not, with no eviction in
+# any of them.
 #
 # With this set the runtime takes that memory from KFD instead, and
-# compaction no longer reaches it. Same day, same guest, compaction
-# forced sixteen times through each start: three starts in three
-# reached /health with no eviction, where the one without this hung
-# after nineteen.
+# compaction no longer reaches it: with compaction forced sixteen
+# times through each start, three starts in three reached /health with
+# no eviction, where the one without this hung after nineteen.
 #
 # A workaround for an emulator bug and not a setting to copy: on a
 # card the default is the right one. HSA_USERPTR_FOR_PAGED_MEM=1 in
@@ -196,6 +220,7 @@ wanted() { case " ${STAGES} " in *" $1 "*) return 0 ;; esac; return 1; }
 skip_stage() { begin "$1"; check skip "$2" "${3:-}"; }
 # The log it is redirected into belongs to this user, not to root.
 apt() { sudo DEBIAN_FRONTEND=noninteractive apt-get "$@"; }
+as_root() { sudo -n "$@"; }
 
 # Put the NIXL runtime where lmcache_nixl can find it.
 #
@@ -269,12 +294,129 @@ quiet_log() {
     echo "  ${n} translator diagnostics moved to $(basename "${digest}")"
 }
 
+# Bytes of VRAM the driver was loaded with; 0 when it cannot be read.
+vram_bytes() {
+    cat /sys/class/drm/card*/device/mem_info_vram_total 2> /dev/null \
+        | sort -n | tail -n 1 | grep . || echo 0
+}
+
+# Whether vLLM's extensible KV cache is left on.
+extensible_kv() {
+    case "${EXTENSIBLE_KV}" in
+        on) return 0 ;;
+        off) return 1 ;;
+    esac
+    [ "$(vram_bytes)" -ge $((EXTENSIBLE_KV_MIN_GB << 30)) ]
+}
+
+# ─── the card ────────────────────────────────────────────────────
+#
+# amdgpu is blacklisted in the guest image and loaded by its
+# /usr/local/bin/amdgpu-probe, with the parameters an emulated card
+# needs. One of them decides how much memory the card has, and it is
+# not the emulator: rocjitsu gives the device 432 GiB behind a 256 GiB
+# BAR, and the probe passes vramlimit=1024.
+#
+# 1 GiB is enough to serve and not enough for the path the serving
+# stack takes. vLLM's extensible KV cache keeps a margin free whose
+# floor on ROCm is 3 GiB, so on 1 GiB it has to be turned off, and
+# without it a KV connector cannot export by file descriptor. So the
+# lane loads the driver itself, with VRAM_MB in place of 1024, when
+# whoever booted the guest has left that to it: qemu-tool-action with
+# `gpu: false`, and a firmware set beside this script. A guest whose
+# driver is already loaded is used as it is, at whatever size that is.
+#
+# It has to be the first load. The parameter can be written while the
+# driver is loaded, but a device that is unbound and bound again does
+# not come back on rocjitsu c1beef0: the second init stops in MES
+# bring-up and the emulator logs "the driver is likely spinning on a
+# status bit this device never sets" (2026-12-17). Unloading the
+# module is no better; the image says it has been seen to GPF.
+#
+# The probe run is a copy of the image's with that one line changed,
+# so every other parameter stays the image's own. After it,
+# `amdgpu-probe --status` says "stranded", which only means the live
+# parameters are not the ones that file lists.
+PROBE=/usr/local/bin/amdgpu-probe
+GPU_NOTE=""
+
+# gpu_up -> 0 with the driver bound; GPU_NOTE says how, or why not.
+gpu_up() {
+    local st fw="${HERE}/gpu-firmware.tar" tmp f n mine
+    st=$("${PROBE}" --status 2> /dev/null | tail -n 1)
+    case "${st}" in
+        loaded|stranded)
+            GPU_NOTE="loaded before this script ran"
+            [ "$(vram_bytes)" -gt 0 ] && return 0
+            GPU_NOTE="amdgpu is loaded and reports no VRAM"
+            return 1 ;;
+        nofirmware|ready) ;;
+        *)
+            GPU_NOTE="amdgpu-probe --status says '${st:-nothing}'"
+            return 1 ;;
+    esac
+
+    # What qemu-tool-action's GPU step installs, the way it installs
+    # it: the discovery blob, which belongs to the rocjitsu build
+    # serving the device, and whichever of the others the guest's
+    # driver package does not carry.
+    if [ "${st}" = nofirmware ]; then
+        if [ ! -s "${fw}" ]; then
+            GPU_NOTE="no firmware in the guest and no ${fw##*/} beside this script"
+            return 1
+        fi
+        tmp=$(mktemp -d)
+        if ! tar -xf "${fw}" -C "${tmp}" || [ ! -s "${tmp}/ip_discovery.bin" ]; then
+            GPU_NOTE="${fw##*/} holds no ip_discovery.bin"
+            rm -rf "${tmp}"
+            return 1
+        fi
+        sudo -n install -d -m 0755 /lib/firmware/amdgpu
+        for f in "${tmp}"/*.bin; do
+            n=$(basename "${f}")
+            if [ "${n}" = ip_discovery.bin ]; then
+                sudo -n install -o root -g root -m 0644 "${f}" "/lib/firmware/amdgpu/${n}"
+            elif [ ! -e "/lib/firmware/updates/amdgpu/${n}" ] \
+                && [ ! -e "/lib/firmware/updates/amdgpu/${n}.xz" ]; then
+                sudo -n install -D -o root -g root -m 0644 "${f}" \
+                    "/lib/firmware/updates/amdgpu/${n}"
+            fi
+        done
+        rm -rf "${tmp}"
+    fi
+
+    mine="${OUT}/amdgpu-probe"
+    sed -E "s/^(  vramlimit=)[0-9]+$/\1${VRAM_MB}/" "${PROBE}" > "${mine}"
+    if ! grep -qx "  vramlimit=${VRAM_MB}" "${mine}"; then
+        GPU_NOTE="the image's amdgpu-probe has no vramlimit line to change"
+        return 1
+    fi
+    as_root bash "${mine}" > "${OUT}/gpu.log" 2>&1 || true
+    for _ in $(seq 1 40); do
+        if [ "$(cat /sys/class/kfd/kfd/topology/nodes/*/name 2> /dev/null | grep -c .)" -ge 1 ]; then
+            GPU_NOTE="loaded here with vramlimit=${VRAM_MB}"
+            return 0
+        fi
+        sleep 3
+    done
+    GPU_NOTE="no GPU in the KFD topology 120s after the probe: $(tail -n 1 "${OUT}/gpu.log")"
+    return 1
+}
+
 stage_install() {
     begin install
     local t0 t1 log purelib
     t0=$(now)
     log="${OUT}/install.log"
     : > "${log}"
+
+    if gpu_up; then
+        check pass "emulated GPU" "${GPU_NOTE}, $(( $(vram_bytes) >> 20 )) MB of VRAM"
+    else
+        check fail "emulated GPU" "${GPU_NOTE}"
+        metric seconds "$(since "${t0}")"
+        return
+    fi
 
     # The guest image has the ROCm runtime but not the per-architecture
     # half of it, which is where the libraries torch links against
@@ -308,7 +450,9 @@ stage_install() {
     # local version PyPI cannot match, so considering every index can
     # only ever satisfy those pins from ours.
     t1=$(now)
-    if uv venv -q --python 3.14 "${VENV}" >> "${log}" 2>&1 \
+    # --allow-existing: a second run in one guest finds the first
+    # one's venv, and uv refuses to create over it.
+    if uv venv -q --allow-existing --python 3.14 "${VENV}" >> "${log}" 2>&1 \
         && uv pip install --python "${VENV}/bin/python" \
             --index-url "${INDEX_URL}" \
             --extra-index-url https://pypi.org/simple \
@@ -427,30 +571,58 @@ serve_up() {
 serve_once() {
     local log="$1" deadline
     shift
-    local extra=()
+    local extra=() kv=() attn=()
     read -r -a extra <<< "${VLLM_EXTRA_ARGS:-}"
+    extensible_kv || kv=(--disable-extensible-kv-cache)
+    [ "${ATTN_BACKEND}" = auto ] || attn=(--attention-backend "${ATTN_BACKEND}")
 
     # ATOM_DISABLE_VLLM_PLUGIN: the metapackage installs ATOM, whose
     #   vLLM plugin ships disabled in our own image for the reasons in
     #   docs/architecture/atom-vllm-skew.md. A pip install has no ENV.
     # ROCM_BAKE_VM_PLATFORM: arms the shim installed above.
-    # One sequence, a short context and eager mode: the card has 1 GiB
-    #   and every kernel it runs is interpreted, so graph capture and a
-    #   second sequence are minutes this cannot spend.
-    # --disable-extensible-kv-cache: vLLM 0.34 turns that cache on by
-    #   default, and it cannot work on this card at any setting. (The
-    #   release notes spell the flag --no-enable-...; `vllm serve
-    #   --help=all` in the installed 0.34.0 lists this one.) It
-    #   keeps a margin free whose floor on ROCm is 3 GiB
-    #   (KV_CACHE_MARGIN_FLOOR_BYTES in v1/worker/extensible_kv_cache.py)
-    #   and the card has 1, so the cache is given nothing: two hosted
-    #   runs loaded the model, warmed up and then stopped on "No
-    #   available memory for the cache blocks", at utilisation 1.0 and
-    #   at 0.8 alike.
-    # --gpu-memory-utilization: needed once that cache is off. The
-    #   default is then 0.92, and 0.12 GiB of the card is taken before
-    #   vLLM starts, so the engine refuses at startup with "free memory
-    #   (0.88/1.0 GiB) is less than desired".
+    # One sequence, a short context and eager mode: every kernel the
+    #   card runs is interpreted, so graph capture and a second
+    #   sequence are minutes this cannot spend.
+    # --disable-extensible-kv-cache, on a card too small for it. vLLM
+    #   turns that cache on by default since 0.34, and it keeps a
+    #   margin free whose floor on ROCm is 3 GiB
+    #   (KV_CACHE_MARGIN_FLOOR_BYTES in v1/worker/extensible_kv_cache.py).
+    #   On the 1 GiB the guest image loads the driver with, the cache
+    #   is given nothing: two hosted runs loaded the model, warmed up
+    #   and stopped on "No available memory for the cache blocks", at
+    #   utilisation 1.0 and at 0.8 alike. On 4 GiB it is left on and
+    #   vLLM reports "Available KV cache memory: 2.9 GiB". (The release
+    #   notes spell the flag --no-enable-...; `vllm serve --help=all`
+    #   lists this one.)
+    # --gpu-memory-utilization: named either way. With that cache off
+    #   the default is 0.92, and 0.12 GiB of a 1 GiB card is taken
+    #   before vLLM starts, so the engine refuses at startup with "free
+    #   memory (0.88/1.0 GiB) is less than desired".
+    # --attention-backend, because the one vLLM picks cannot prefill
+    #   this model. On ROCm with AITER installed v0.35.0 selects
+    #   ROCM_AITER_UNIFIED_ATTN, with a KV connector or without one.
+    #   AITER's gfx1250 prefill kernel is a gluon kernel that does
+    #   gl.arange(0, HEAD_SIZE_Q), and tinyllama-15M's head size is 48:
+    #
+    #       aiter/ops/triton/attention/unified_attention.py, in
+    #       _unified_attention_kernel_2d_gfx1250
+    #       triton.compiler.errors.CompilationError: at 176:13
+    #       Shape element 0 must be a power of 2
+    #
+    #   How soon it bites depends on the card. With the extensible KV
+    #   cache off, a four-token prompt never reaches that kernel and
+    #   200 words do: the engine dies on the first long request and
+    #   answers 500 from then on. With it on, sizing the cache is a
+    #   warmup of real prefills (run_kv_cache_sizing_warmup), so the
+    #   engine dies before /health and serves nothing at all. Measured
+    #   against AITER 0.1.32 on 2026-12-16 and -17; on v0.34.0 it took
+    #   a connector to select this backend. VLLM_ROCM_USE_AITER_MHA=0
+    #   does not help: it gates ROCM_AITER_FA, a different backend.
+    #
+    #   A real bug in what the wheels serve on this card with a head
+    #   size that is not a power of two, and not worked around by
+    #   changing the model. TRITON_ATTN is named so that the stages
+    #   can test what they are for; ATTN_BACKEND=auto shows the bug.
     # VLLM_SERVER_DEV_MODE: exposes /reset_prefix_cache, which the
     #   lmcache stage needs to empty VRAM between its two requests.
     #   Without it vLLM answers the second from its own prefix cache
@@ -465,7 +637,7 @@ serve_once() {
             --host 127.0.0.1 --port "${PORT}" \
             --max-model-len "${CTX}" --max-num-batched-tokens "${CTX}" \
             --max-num-seqs 1 --enforce-eager --dtype float16 \
-            --disable-extensible-kv-cache \
+            "${kv[@]}" "${attn[@]}" \
             --gpu-memory-utilization "${GPU_UTIL}" \
             "$@" "${extra[@]}" > "${log}" 2>&1 &
     SERVE_PID=$!
@@ -599,6 +771,8 @@ EOF
 CACHE_PID=""
 # ", locked" once the L1 arena is, for the check's detail.
 CACHE_LOCKED=""
+# How the connector was last told to hand the KV cache over, in words.
+CACHE_VMM=""
 
 # cache_up <log> [lmcache args...] -> 0 once /healthcheck answers.
 cache_up() {
@@ -619,9 +793,10 @@ cache_up() {
     # --l1-mlock: the L1 arena is the server's own memory, pinned for
     #   the GPU, so HSA_USERPTR_FOR_PAGED_MEM does not reach it and
     #   compaction can still migrate it -- which evicts the server's
-    #   queues, and the emulator does not come back from that; see the
-    #   note at the top of this file. Locked, and with
-    #   compact_unevictable_allowed off, compaction leaves it alone.
+    #   queues, and a server that is waiting on the device then does
+    #   not come back; see the note at the top of this file. Locked,
+    #   and with compact_unevictable_allowed off, compaction leaves it
+    #   alone.
     #   The server refuses the flag unless the sysctl is 0.
     CACHE_LOCKED=""
     if sudo -n sysctl -q -w vm.compact_unevictable_allowed=0 > /dev/null 2>&1; then
@@ -666,11 +841,12 @@ cache_down() {
 
 # cached_engine_up <log> -> serve_up, with the MP connector.
 cached_engine_up() {
-    # lmcache.mp.use_vmm_api=false, where serving/docker-compose.yml
-    # has true, and the card is why. True exports the KV cache by file
-    # descriptor, which vLLM does only from its extensible KV cache,
-    # and serve_once turns that off because it cannot fit 1 GiB. Asked
-    # for both, vLLM v0.35.0 stops on VllmConfig before it serves:
+    # lmcache.mp.use_vmm_api, which is how the KV cache reaches the
+    # cache server. True exports it by file descriptor, as
+    # serving/docker-compose.yml does since vLLM v0.35.0; vLLM does
+    # that only from its extensible KV cache, so true goes with a card
+    # that cache fits on. Asked for it with the cache off, v0.35.0
+    # stops on VllmConfig before it serves:
     #
     #     enable_extensible_kv_cache: a KV connector (e.g.
     #     LMCacheMPConnector with lmcache.mp.use_vmm_api) imports the
@@ -678,43 +854,22 @@ cached_engine_up() {
     #     it is disabled.
     #
     # False makes the connector hand over a HIP IPC handle instead,
-    # which is also why HSA_ENABLE_IPC_MODE_LEGACY is set on both
-    # processes. So this stage covers the path the serving stack ran
-    # until v0.35.0, not the one it runs now; the fd path needs a card
-    # with more than the 3 GiB that cache keeps free.
-    # --attention-backend, because the one vLLM picks cannot prefill
-    # this model. On ROCm with AITER installed vLLM v0.35.0 selects
-    # ROCM_AITER_UNIFIED_ATTN, with a connector or without one -- the
-    # vllm stage logs the same choice. AITER's gfx1250 prefill kernel
-    # is a gluon kernel that does gl.arange(0, HEAD_SIZE_Q), and
-    # tinyllama-15M's head size is 48:
-    #
-    #     aiter/ops/triton/attention/unified_attention.py, in
-    #     _unified_attention_kernel_2d_gfx1250
-    #     triton.compiler.errors.CompilationError: at 176:13
-    #     Shape element 0 must be a power of 2
-    #
-    # The vllm stage does not meet it, because four tokens of prompt
-    # never reach that kernel. The 200 words this stage prefills do:
-    # the engine dies on the first request and every later one answers
-    # 500, including /reset_prefix_cache. Measured against AITER
-    # 0.1.32 on 2026-12-16; on v0.34.0 it took a connector to select
-    # this backend at all, so it has become easier to meet, not
-    # harder. VLLM_ROCM_USE_AITER_MHA=0 does not help: it gates
-    # ROCM_AITER_FA, a different backend.
-    #
-    # A real bug in what the wheels serve on this card with a head
-    # size that is not a power of two, and not worked around by
-    # changing the model: TRITON_ATTN is named here so that the stage
-    # can test the cache, which is what it is for. ATTN_BACKEND=auto
-    # shows the bug.
-    local attn=()
-    [ "${ATTN_BACKEND}" = auto ] || attn=(--attention-backend "${ATTN_BACKEND}")
+    # the path the serving stack ran until v0.35.0. Both pass here:
+    # false on the 1 GiB card on 2026-12-16, true on 4 GiB the day
+    # after, where LMCache logs "use_vmm_api = True" and "fd channel
+    # listening". HSA_ENABLE_IPC_MODE_LEGACY is set for both, because
+    # the events lmcache_driven waits on are HIP IPC either way.
+    local vmm="${USE_VMM_API}"
+    if [ "${vmm}" = auto ]; then
+        vmm=false
+        extensible_kv && vmm=true
+    fi
+    CACHE_VMM="by HIP IPC handle"
+    [ "${vmm}" = true ] && CACHE_VMM="by file descriptor"
     HSA_ENABLE_IPC_MODE_LEGACY=1 serve_up "$1" \
-        "${attn[@]}" \
         --disable-hybrid-kv-cache-manager \
         --kv-transfer-config \
-        "{\"kv_connector\":\"LMCacheMPConnector\",\"kv_role\":\"kv_both\",\"kv_connector_extra_config\":{\"lmcache.mp.host\":\"grpc://127.0.0.1\",\"lmcache.mp.port\":${LMCACHE_PORT},\"lmcache.mp.use_vmm_api\":${USE_VMM_API}}}"
+        "{\"kv_connector\":\"LMCacheMPConnector\",\"kv_role\":\"kv_both\",\"kv_connector_extra_config\":{\"lmcache.mp.host\":\"grpc://127.0.0.1\",\"lmcache.mp.port\":${LMCACHE_PORT},\"lmcache.mp.use_vmm_api\":${vmm}}}"
 }
 
 # How a stage that could not get its cache server or its engine ends.
@@ -748,7 +903,7 @@ stage_lmcache() {
 
     if cached_engine_up "${OUT}/vllm-lmcache.log"; then
         metric startup_s "$(since "${t0}")"
-        check pass "vLLM with the MP connector" "/health after $(since "${t0}")s"
+        check pass "vLLM with the MP connector" "/health after $(since "${t0}")s, KV ${CACHE_VMM}"
     else
         stage_abort "vLLM with the MP connector" "${OUT}/vllm-lmcache.log"
         metric seconds "$(since "${t0}")"
@@ -960,7 +1115,7 @@ stage_l2() {
     fi
     if cached_engine_up "${OUT}/vllm-${stage}.store.log"; then
         metric startup_s "$(since "${t0}")"
-        check pass "vLLM with the MP connector" "/health after $(since "${t0}")s"
+        check pass "vLLM with the MP connector" "/health after $(since "${t0}")s, KV ${CACHE_VMM}"
     else
         stage_abort "vLLM with the MP connector" "${OUT}/vllm-${stage}.store.log"
         metric seconds "$(since "${t0}")"
