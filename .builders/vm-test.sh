@@ -9,8 +9,8 @@
 # place the gfx1250 wheels are executed at all, because no machine we
 # have carries that card.
 #
-# Five stages, named as .builders/vmsite.py names them. Three run
-# unless told otherwise:
+# Five stages, named as .builders/vmsite.py names them, and all five
+# run unless STAGES says otherwise:
 #
 #   install      the driver loaded on the emulated card, the runtime
 #                package, the wheels, and torch computing on the card
@@ -18,19 +18,13 @@
 #   lmcache      vLLM with LMCache's MP server behind it: one prefix
 #                prefilled twice, and LMCache's own log saying it
 #                stored the blocks and gave them back
-#
-# and two run when STAGES names them, the L2 tiers:
-#
 #   nixl-nvme    the same, with LMCache's NIXL adapter writing to the
 #                guest's NVMe: stored, both processes restarted, and
 #                the prefix served back off the drive
 #   nixl-nvmeof  the same again on a namespace reached over RDMA
 #
-# All five pass in a guest on snoc-strix, in about twelve minutes
-# (2026-12-17). The last two are not in the default because each
-# starts two engines and nobody has timed that on a hosted runner,
-# where one start has taken six minutes; the default moves when a
-# dispatch that names them has passed there.
+# All five pass in a guest on snoc-strix in about twelve minutes, and
+# on a hosted runner in twenty-four (run 50134881230, 2026-12-17).
 #
 # A summary is written whatever happens, to ${OUT}/summary.json, and
 # the exit status is 1 if any stage failed. A check that fails stops
@@ -45,7 +39,7 @@
 #   MODEL            a model small enough to interpret: every kernel
 #                    it runs is emulated
 #   STAGES           which of the stages to run
-#                    (default: install vllm lmcache)
+#                    (default: all five)
 #   STARTUP_TIMEOUT  seconds vLLM may take to answer /health
 #   GPU_UTIL         vLLM's --gpu-memory-utilization (default 0.8)
 #   VRAM_MB          VRAM the driver is loaded with, when this script
@@ -64,7 +58,7 @@ ROCM_SERIES="${ROCM_SERIES:-10.2}"
 INDEX_URL="${INDEX_URL:-https://sbates130272.github.io/rocm-bake/data/wheels/rocm${ROCM_SERIES}/${ARCH}/}"
 MODEL="${MODEL:-nickypro/tinyllama-15M}"
 CTX="${CTX:-256}"
-STAGES="${STAGES:-install vllm lmcache}"
+STAGES="${STAGES:-install vllm lmcache nixl-nvme nixl-nvmeof}"
 
 # LMCache stores whole chunks and never a partial one, so the shared
 # prefix below has to span several. The serving stack uses 256 tokens;
@@ -99,12 +93,12 @@ GPU_UTIL="${GPU_UTIL:-0.8}"
 # memory on the host: 1.3 GiB at this size, 5.3 GiB at 8192, beside a
 # guest of 8 GiB on a runner that has 16.
 VRAM_MB="${VRAM_MB:-4096}"
-# Per ATTEMPT, not for the stage. An engine that is going to come up
-# does so in 85-120s in a guest on snoc-strix with the extensible KV
-# cache on, a third longer than without it, because sizing that cache
-# is a warmup of real prefills. A hosted runner needed 300-450s
-# without it, so it will want about 600 with; one that is stuck does
-# not recover. 900 is above every start there is reason to expect.
+# Per ATTEMPT, not for the stage. With the extensible KV cache on, an
+# engine that is going to come up does so in 85-120s in a guest on
+# snoc-strix and did in 166-190s on a hosted runner (2026-12-17);
+# sizing that cache is a warmup of real prefills and costs a third on
+# top. One that is stuck does not recover. Not tighter on one day's
+# numbers: the lane before this one needed 300-453s there.
 STARTUP_TIMEOUT="${STARTUP_TIMEOUT:-900}"
 # A second engine when the first is stuck, because a stuck one has a
 # signature and a fresh process does not inherit it: the guest spins
@@ -119,9 +113,10 @@ STARTUP_TIMEOUT="${STARTUP_TIMEOUT:-900}"
 # full card too -- so that it costs one attempt and not the job. An
 # engine that EXITS is not retried.
 SERVE_ATTEMPTS="${SERVE_ATTEMPTS:-2}"
-# One request. In a guest on snoc-strix a 16-token completion takes
-# 29s and a 200-word prefill 6s; a hosted runner has taken 620-893s
-# for the completion, which is why this is not 900.
+# One request. A 16-token completion takes 27-30s in a guest on
+# snoc-strix and took 114s on a hosted runner; a 200-word prefill, 6s
+# and 22s. Not tighter on one day's numbers: the lane before this one
+# took 620-893s for the completion there.
 REQUEST_TIMEOUT="${REQUEST_TIMEOUT:-1200}"
 PORT="${PORT:-8000}"
 VENV="${VENV:-${HOME}/venv}"

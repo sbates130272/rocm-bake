@@ -10,12 +10,10 @@
 # is gfx1250 and cannot be anything else; serving/vm-fleet.xml records
 # what the emulator says when asked for another.
 #
-# Three stages run: install, vLLM alone, and vLLM with LMCache's MP
-# server behind it. The two NIXL stages after them, the L2 tiers on
-# the guest's NVMe and on an NVMe-oF namespace, run when a dispatch
-# names them; .builders/vm-test.sh says why they are not in the
-# default yet. Every time this produces is the emulator's on four
-# shared cores and measures no card.
+# Five stages run: install, vLLM alone, vLLM with LMCache's MP server
+# behind it, and that again with an L2 tier on the guest's NVMe and
+# on an NVMe-oF namespace. Every time this produces is the emulator's
+# on four shared cores and measures no card.
 name: VM — gfx1250 wheels on an emulated GPU
 
 on:
@@ -23,11 +21,11 @@ on:
   # to a Dockerfile cannot change what this installs until the wheels
   # are next published.
   #
-  # No schedule and no push to main yet, on purpose: a nightly that is
-  # red from its first run teaches people to ignore it. All three
-  # stages pass in a guest on a fleet node; add the schedule when they
-  # have passed on a hosted runner too, after the weekly publish so it
-  # tests new wheels.
+  # No schedule and no push to main yet. All five stages have passed
+  # on a hosted runner once (run 50134881230, 2026-12-17, 27 minutes),
+  # and once is not a record: a nightly that goes red for the lane's
+  # own reasons teaches people to ignore it. When it gets a schedule,
+  # after the weekly publish, so that it tests new wheels.
   pull_request:
     paths:
       - ".builders/vm-test.sh"
@@ -44,7 +42,7 @@ on:
       stages:
         description: 'Stages to run, space separated: install vllm lmcache nixl-nvme nixl-nvmeof'
         required: false
-        default: 'install vllm lmcache'
+        default: 'install vllm lmcache nixl-nvme nixl-nvmeof'
 
 permissions:
   contents: read
@@ -57,13 +55,10 @@ jobs:
   vm:
     name: Serve in a guest
     runs-on: ubuntu-latest
-    # In a guest on a fleet node all three stages take about six
-    # minutes. A hosted runner is much slower -- it has needed
-    # 300-450 s for one engine start and up to 893 s for one
-    # completion -- and none of the cache stages has passed there.
-    # 150 is what the three stages can take if every engine needs its
-    # second attempt and every request its whole timeout, so that a
-    # bad run ends with a summary and not with the job being killed.
+    # Five stages took 27 minutes on a hosted runner and take twelve
+    # in a guest on a fleet node. 150 is room for a run several times
+    # slower than that, and not for every bound in vm-test.sh at once:
+    # a run in which every engine is stuck is ended here.
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
@@ -136,7 +131,7 @@ jobs:
           env: |
             ARCH=gfx1250
             MODEL=${{ inputs.model || 'nickypro/tinyllama-15M' }}
-            STAGES=${{ inputs.stages || 'install vllm lmcache' }}
+            STAGES=${{ inputs.stages || 'install vllm lmcache nixl-nvme nixl-nvmeof' }}
             QEMU_TOOL=${{ steps.fleet.outputs.qemu-tool-version }}
             RUN_URL=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
             RUN_SHA=${{ github.sha }}
