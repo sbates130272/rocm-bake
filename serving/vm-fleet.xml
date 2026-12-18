@@ -12,11 +12,10 @@
 
   A fleet XML is tied to the qemu-tool that reads it, so the workflow
   pins qemu-tool to a release and this file moves with that pin. It is
-  written for 3.0.0: <devices> is newer than 2.1.0, which refuses the
-  file by naming the element, and 3.x in turn refuses ten elements
-  that 2.x read. One of them, vm-backing-shared, was here until
-  the move to 3.0.0; a stack always shares its guest image now, so
-  nothing replaces it.
+  written for 4.0.0: <devices> is newer than 2.1.0, which refuses the
+  file by naming the element, 3.x refuses ten elements that 2.x read,
+  and <vm-peer-mmio> below is new in 4.0.0, which 3.x refuses as
+  unknown.
 -->
 <fleet xmlns="http://qemu-tool/fleet/1.0">
 
@@ -31,15 +30,22 @@
   <!-- QEMU and the device servers are one build and have to stay one:
        they speak vfio-user to each other and a mixed set wedges at
        that boundary. This is the set qemu-minimal's own rocm-golden
-       fleet pins at v3.0.0, the release the workflow installs. -->
-  <qemu-ref>docker.io/sbates130272/batesste-ci-images-ubuntu-qemu-libvfio-user-sbates-fork:20261112.gdca6903-qemu.4cb9698-vfu.3719c3a</qemu-ref>
-  <ernic-ref>docker.io/sbates130272/batesste-ci-images-ubuntu-rocm-ernic-sbates-fork:20261112.gdca6903-ernic.90434a2-vfu.3719c3a</ernic-ref>
-  <rocjitsu-ref>docker.io/sbates130272/batesste-ci-images-ubuntu-rocm-rocjitsu:20261112.gdca6903-rocjitsu.50be05a</rocjitsu-ref>
+       fleet pins at v4.0.0, the release the workflow installs. QEMU
+       is that build's peer-mmio image; the -sbates-fork pair this
+       file named until 4.0.0 is in no shipped fleet any more.
+
+       From ghcr.io, where qemu-tool's own fleets say docker.io: the
+       same images, copied there by digest, without Docker Hub's limit
+       on anonymous pulls, which hosted runners share. -->
+  <qemu-ref>ghcr.io/sbates130272/batesste-ci-images-ubuntu-qemu-libvfio-user-peer-mmio:20261209.gf1eefd7-qemu.9ff9d82-vfu.9d0916c</qemu-ref>
+  <ernic-ref>ghcr.io/sbates130272/batesste-ci-images-ubuntu-rocm-ernic:20261209.gf1eefd7-ernic.2bf1d19-vfu.9d0916c</ernic-ref>
+  <rocjitsu-ref>ghcr.io/sbates130272/batesste-ci-images-ubuntu-rocm-rocjitsu:20261209.gf1eefd7-rocjitsu.c1beef0</rocjitsu-ref>
 
   <!-- The guest: qemu-minimal's rocm-golden image, with the ROCm 10.2
        runtime, rdma-core and nvme-cli. A dated tag; one that moves is
-       refused. -->
-  <backing-ref>docker.io/sbates130272/qemu-tool-rocm-golden:20261119.g2aea67d</backing-ref>
+       refused. The repository holds several images since 4.0.0, so
+       the tag begins with the image's name. -->
+  <backing-ref>ghcr.io/sbates130272/qemu-tool-qcow-images:rocm-golden-20261215.g22926c9</backing-ref>
 
   <!-- gfx1250, and not by choice. It is the one generation rocjitsu
        can present to a guest driver: given any other config, this
@@ -78,9 +84,13 @@
        fabrics namespace, so the two tiers cannot be confused for one
        another. -->
   <vm-nvme>1</vm-nvme>
-  <!-- Used as plain block storage. Pointing it at the GPU's BAR is
-       for hipFile's direct path, which nothing here takes. -->
-  <vm-nvme-vram>false</vm-nvme-vram>
+  <!-- Lets one vfio-user device's server reach another's memory, which
+       is how the NIC reads and writes a GPU buffer. Every shipped fleet
+       sets it on this QEMU and the lane was measured with it. Nothing
+       here depends on it yet: the fabrics tier moves host memory.
+       <vm-nvme-vram> was here, set false; this QEMU has no vram-dev
+       property to turn off. -->
+  <vm-peer-mmio>true</vm-peer-mmio>
   <vm-vfio-user-root-port>true</vm-vfio-user-root-port>
 
   <!-- Four vCPUs is the NIC driver's floor and the runner's core
