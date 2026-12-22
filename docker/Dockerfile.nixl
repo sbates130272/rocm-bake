@@ -1,4 +1,11 @@
 # syntax=docker/dockerfile:1
+# check=skip=SecretsUsedInArgOrEnv
+# ^ That rule goes by name. It reads the KEY in SCCACHE_S3_KEY_PREFIX
+#   and SCCACHE_WEBDAV_KEY_PREFIX as a credential, and those are
+#   sccache's own names for a path prefix in its store. It warned four
+#   times a target on every build. Real credentials reach a build by
+#   --mount=type=secret, never by ARG or ENV.
+#
 # NIXL (github.com/ai-dynamo/nixl) and its UCX transport, built as a
 # standalone wheel for ROCm.
 #
