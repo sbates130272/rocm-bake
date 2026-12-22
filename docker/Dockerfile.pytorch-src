@@ -10,7 +10,7 @@
 # 716s in a serving build that recursed into flash-attention, aiter and
 # composable_kernel.
 #
-# v2.15.0's source is the same bytes whatever ROCm it will be compiled
+# v2.16.0's source is the same bytes whatever ROCm it will be compiled
 # against, so this is keyed on PYTORCH_VERSION and GIT_REF alone — no
 # architecture, no ROCm version, no Python. It is rebuilt when the
 # version moves and at no other time, and `pytorch`, `pytorch-wheel`

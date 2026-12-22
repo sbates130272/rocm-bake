@@ -13,9 +13,9 @@
 # constraints cannot share an environment.
 #
 # The version and commit are PyTorch's own pins, so the result is the
-# triton that v2.15.0 expects — just built for ROCm 10.1 instead of 7.2:
+# triton that v2.16.0 expects — just built for ROCm 10.1 instead of 7.2:
 #   .ci/docker/triton_version.txt        -> 3.9.0
-#   .ci/docker/ci_commit_pins/triton.txt -> aad2a60d...
+#   .ci/docker/ci_commit_pins/triton.txt -> b7ddcf86...
 
 # No default: rocm-bake.hcl is the only source. The second ARG fails a
 # build that was not passed one at parse time, instead of going empty.
@@ -240,15 +240,6 @@ WORKDIR /opt/triton
 RUN pip install --no-cache-dir build "cmake>=3.20,<4.0" "ninja>=1.11.1" \
         "pybind11==3.0.1" "nanobind==2.10.2" "setuptools>=40.8.0" wheel && \
     cmake --version
-
-# PyTorch CI rewrites a stale LLVM build host here as a workaround for
-# triton#4527. At our pinned commit setup.py no longer references either
-# host, so the rewrite is a no-op — kept because it costs nothing and
-# older pins still need it. Deliberately not verified afterwards: `grep
-# -c` exits 1 on no match, which turned "workaround unnecessary" into a
-# failed build.
-RUN sed -i -e 's|https://tritonlang.blob.core.windows.net/llvm-builds|https://oaitriton.blob.core.windows.net/public/llvm-builds|g' setup.py && \
-    echo "llvm host references: $(grep -c 'blob.core.windows.net' setup.py || true)"
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 

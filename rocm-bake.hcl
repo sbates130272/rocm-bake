@@ -6,7 +6,7 @@
 #   docker buildx bake -f rocm-bake.hcl --builder snoc-think pytorch
 #
 # Override variables at build time:
-#   docker buildx bake -f rocm-bake.hcl --set 'target.pytorch.args.PYTORCH_VERSION=2.15.0'
+#   docker buildx bake -f rocm-bake.hcl --set 'target.pytorch.args.PYTORCH_VERSION=2.16.0'
 
 # Bare-metal zot on Strix (zot.service, /etc/zot/config.json), plain HTTP
 # on the tailnet. Resolving this name inside a build requires the builder
@@ -29,7 +29,7 @@ variable "REGISTRY_NAME" {
 }
 
 variable "PYTORCH_VERSION" {
-  default = "2.15.0"
+  default = "2.16.0"
 }
 
 variable "ROCM_VERSION" {
@@ -80,12 +80,18 @@ variable "GIT_REF" {
 # one. Two builds of the same PyTorch version from different repo states
 # otherwise produce identical tags and silently overwrite each other.
 # The Makefile passes it; empty means "no repo tag", not "unknown".
-# PyTorch v2.15.0's own pins: .ci/docker/triton_version.txt (3.9.0) and
+# PyTorch v2.16.0's own pins: .ci/docker/triton_version.txt (3.9.0) and
 # .ci/docker/ci_commit_pins/triton.txt. Building this commit gives the
 # triton PyTorch expects.
 # The release the pinned TRITON_REF belongs to. The ref is a bare SHA
 # and carries no version, which is why the published tag used to have
 # no version component. Bump both together.
+#
+# They do not always move together. v2.16.0 kept 3.9.0 and moved the
+# commit ten along release/3.9.x, so triton-wheel:3.9.0-<rocm> now
+# names a different build than it did under v2.15.0. The tag cannot
+# tell them apart; the wheel's +git<sha> can. A PUBLISHED_INPUTS=1
+# build reads the old wheel until `make push-triton-wheel` has run.
 variable "TRITON_VERSION" {
   default = "3.9.0"
 }
@@ -97,7 +103,7 @@ variable "TRITON_VERSION" {
 # full-clone-then-checkout tolerated an abbreviation, so this is a new
 # constraint and the failure comes at clone time, not at build time.
 variable "TRITON_REF" {
-  default = "aad2a60d958f945420c5c40936b37d411fb02e89"
+  default = "b7ddcf86c095de79527ba3098503e73158bb94bd"
 }
 
 # ─── Reproducible image timestamps ───────────────────────────────
@@ -315,37 +321,48 @@ variable "RUN_ID" {
   default = "dev"
 }
 
-# v0.1.32 is 110 commits of main past v0.1.31, and it carries the MLA
-# decode fix (#9101) that v0.1.31.post1 existed for. None of it
-# reaches the packaging: pyproject.toml, requirements.txt and the
-# Composable Kernel submodule are identical to v0.1.31.post1's, so
-# what was established for that tag still describes this one.
+# v0.1.33 is 143 commits of main past v0.1.32. One thing in them
+# reaches the packaging: FlyDSL moves from 0.5.5 to 0.6.0, in
+# pyproject.toml, requirements.txt and setup.py alike. The Composable
+# Kernel submodule, .gitmodules and .github/scripts/install_triton.sh
+# are identical to v0.1.32's. Read from the two tags on 2026-12-21.
 #
-# FlyDSL is 0.5.5, read from pyproject.toml by Dockerfile.aiter, with
-# a cp314 wheel on PyPI. Composable Kernel is a4ba86ca, where the
-# gfx1250 brace patch in Dockerfile.aiter finds zero matches for the
-# broken shape and the correct one present, and takes its "already
-# correct upstream" branch, as it has since v0.1.30.
+# Built once since, for gfx1201 (run 20261222T000831Z): the wheel is
+# amd_aiter 0.1.33+rocm10.2.0 beside flydsl 0.6.0, it imports on an
+# RX 9070 XT, and the vLLM image built on it serves. The engine's log
+# shows no AITER use on that card, so this is an install result and
+# not a kernel one.
+#
+# FlyDSL is 0.6.0, read from pyproject.toml by Dockerfile.aiter, with
+# a cp314 wheel on PyPI. Composable Kernel is a4ba86ca.
+#
+# Not below v0.1.30 on gfx1250. v0.1.28 and v0.1.29 pin a Composable
+# Kernel, 96afae1d, whose amd_buffer_addressing.hpp does not compile
+# for that architecture ("extraneous closing brace"). Dockerfile.aiter
+# patched it, the patch did nothing from v0.1.30 on, and it was removed
+# at v0.1.32: `git log -S ck-gfx1250-brace` has it and its reasoning.
 #
 # ATOM_REF v0.1.12 needs at least the v0.1.31 line: its sampler
-# imports spec_verify_pick, which v0.1.30.post1 does not have.
+# imports spec_verify_pick, which v0.1.30.post1 does not have and
+# v0.1.33 still does (aiter/ops/sample.py).
 #
 # The FlyDSL AOT cache was reworked in v0.1.31 -- launchers go through
 # export_to_c, a missed entry is built at launch instead of failing --
-# and each release prebuilds less: v0.1.31 kept only MoE and GEMM, and
-# v0.1.32 drops the tuned GEMM tables too unless
-# AITER_FLYDSL_AOT_PREBUILD_GEMM=1. None of that reaches the default
-# build, which is PREBUILD_KERNELS=0 and compiles nothing at package
-# time (gfx950, 2026-12-16: under two minutes with its inputs cached,
-# zero sccache requests, no ELF in the wheel). It matters to a
-# PREBUILD_KERNELS>0 build, where the ~49 minutes of FlyDSL AOT
-# recorded in Dockerfile.aiter is a v0.1.30 number.
+# and each release prebuilds less: v0.1.31 kept only MoE and GEMM,
+# v0.1.32 dropped the tuned GEMM tables too, and in v0.1.33 all three
+# are opt-in (AITER_FLYDSL_AOT_PREBUILD_{MEGA_MOE,MOE,GEMM}=1), with
+# the runtime replaying the calls on first use. None of that reaches
+# the default build, which is PREBUILD_KERNELS=0 and compiles nothing
+# at package time (v0.1.32 on gfx950, 2026-12-16: under two minutes
+# with its inputs cached, zero sccache requests, no ELF in the wheel).
+# It matters to a PREBUILD_KERNELS>0 build, where the ~49 minutes of
+# FlyDSL AOT recorded in Dockerfile.aiter is a v0.1.30 number.
 #
 # setup.py warns, since v0.1.31, that MAX_JOBS is deprecated in favour
 # of AITER_MAX_JOBS. Dockerfile.aiter still exports MAX_JOBS, which is
 # still honoured.
 variable "AITER_REF" {
-  default = "v0.1.32"
+  default = "v0.1.33"
 }
 
 # torchvision, built from source because PyPI publishes it only as a
@@ -353,7 +370,7 @@ variable "AITER_REF" {
 # vLLM pulls timm, timm pulls torchvision, and transformers imports
 # torchvision.io at module scope. See Dockerfile.torchvision.
 #
-# 0.29.2 is the newest tag and the right one for torch 2.15: since
+# 0.29.2 is the newest tag and the right one for torch 2.16: since
 # 0.29 torchvision is ABI-stable against torch and its setup.py asks
 # only for `torch >= 2.14`, so there is no torch== pin to fight and no
 # need for a version that moves in lockstep with PYTORCH_VERSION.
@@ -435,7 +452,7 @@ variable "PUBLISHED_INPUTS" {
 PUB_BASE    = "${REGISTRY}/${REGISTRY_NAME}/base:${ROCM_VERSION}-${PYTHON_VERSION}-${ARCH_TAG}"
 PUB_ROCM    = "${REGISTRY}/${REGISTRY_NAME}/rocm-runtime:${ROCM_VERSION}-${ARCH_TAG}"
 PUB_PYTORCH = "${REGISTRY}/${REGISTRY_NAME}/pytorch:${PYTORCH_VERSION}-${ROCM_VERSION}-${ARCH_TAG}"
-# No ARCH_TAG and no ROCM_VERSION, deliberately: v2.15.0's source is
+# No ARCH_TAG and no ROCM_VERSION, deliberately: v2.16.0's source is
 # the same bytes whatever it will be compiled against, so one copy
 # serves every architecture and every ROCm. GIT_REF is in the tag
 # because it changes which commit was checked out.
@@ -557,7 +574,7 @@ variable "MANYLINUX_IMAGE" {
 # cupy-rocm-7-0 targets ROCm 7.0, and plain `cupy`
 # ships only an sdist. LMCache's MP server imports it unconditionally.
 variable "CUPY_REF" {
-  default = "v14.2.0"
+  default = "v14.3.0"
 }
 
 # MORI, AMD's GPU communication library, built from source for the same

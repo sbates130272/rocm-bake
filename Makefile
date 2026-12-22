@@ -2766,7 +2766,8 @@ bake-plan: ## Print build plan
 # GitHub runner.
 #
 # version-scrub asks rocm-bake.hcl and nothing else, and rewrites the
-# generated tables in README.md and docs/reference/bake-variables.md.
+# generated tables in README.md, docs/reference/bake-variables.md and
+# docs/reference/build-targets.md.
 # That is what lets version-scrub-check gate every pull request in
 # lint.yml — a check that needed `gh` and a tailnet name could not.
 # Entangling the two would cost us the gate.

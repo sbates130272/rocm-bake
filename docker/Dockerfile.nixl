@@ -238,7 +238,7 @@ WORKDIR /opt/nixl
 
 # NIXL pins torch==2.11.* in [build-system].requires. `python -m build
 # --no-isolation` verifies that list against the environment before it
-# calls the backend, so the pin fails against our 2.15.0 even though
+# calls the backend, so the pin fails against our 2.16.0 even though
 # nothing in the meson build cares which torch minor it is — the
 # dependency exists so the torch-tensor binding has headers to compile
 # against. Relax it to a bare `torch` rather than installing a second,

@@ -28,7 +28,7 @@
 # Why build it: LMCache's `cuda_ops` extension is a torch C++ extension.
 # It hipifies its CUDA sources and compiles them with hipcc against the
 # torch that is present at build time, so it is bound to our torch
-# 2.15.0 / ROCm 10.1 build exactly as AITER is. The ROCm wheels LMCache
+# 2.16.0 / ROCm 10.1 build exactly as AITER is. The ROCm wheels LMCache
 # publishes are built against ROCm 7.2.4 and torch 2.10.
 #
 # Like Dockerfile.vllm, one builder produces both a runnable image and a
@@ -216,9 +216,6 @@ WORKDIR /opt/lmcache
 #                         two files that both import from the cuda one.
 #                         Without cupy the server dies on the first
 #                         request.
-#   numpy<=2.2.6          upper-capped for NIXL's numba, which on cp314
-#                         needs a numpy newer than the cap allows. The cap
-#                         is lifted rather than the version pinned down.
 #   prometheus_client     capped at <=0.24.1, which no longer coexists
 #     <=0.24.1            with ATOM: atom 0.1.9 requires >=0.25,<0.26, so
 #                         the two are unsatisfiable together and the
@@ -231,10 +228,10 @@ WORKDIR /opt/lmcache
 #                           lmcache depends on prometheus_client<=0.24.1
 #                           ERROR: ResolutionImpossible
 #
-#                         The cap is lifted, not replaced by a pin, for
-#                         the same reason numpy's is: this image installs
-#                         one resolved set and the cap is a support
-#                         statement from upstream, not an ABI constraint.
+#                         The cap is lifted, not replaced by a pin: this
+#                         image installs one resolved set and the cap is
+#                         a support statement from upstream, not an ABI
+#                         constraint.
 #                         LMCache uses prometheus_client for counters;
 #                         0.25 did not change that surface.
 ARG LMCACHE_DROP_REQS='^(cufile-python|nvtx|cupy-rocm-7-0|grpcio-observability)([<=>;\[[:space:]]|$)'
@@ -242,7 +239,6 @@ ARG LMCACHE_DROP_REQS='^(cufile-python|nvtx|cupy-rocm-7-0|grpcio-observability)(
 RUN cp requirements/common.txt /tmp/common.txt.orig && \
     sed -i -E "/${LMCACHE_DROP_REQS}/d" requirements/common.txt && \
     sed -i -E "/${LMCACHE_DROP_REQS}/d" requirements/rocm_core.txt && \
-    sed -i -E 's/^numpy<=2\.2\.6$/numpy/' requirements/common.txt && \
     sed -i -E 's/^prometheus_client *>=.*$/prometheus_client >= 0.18.0/' \
         requirements/common.txt && \
     grep -q '^prometheus_client >= 0.18.0$' requirements/common.txt && \

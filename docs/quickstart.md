@@ -221,12 +221,12 @@ By hand:
 
 ```bash
 docker run --rm -it --device /dev/kfd --device /dev/dri \
-  snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/pytorch:2.15.0-10.2.0-full-gfx950
+  snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch/pytorch:2.16.0-10.2.0-full-gfx950
 ```
 
 ```python
 import torch
-print(torch.__version__)           # 2.15.0a0+git31a77fc.rocm10.2.0
+print(torch.__version__)           # 2.16.0a0+git27e20e8.rocm10.2.0
 print(torch.cuda.is_available())   # True
 print(torch.cuda.get_device_name(0))
 ```

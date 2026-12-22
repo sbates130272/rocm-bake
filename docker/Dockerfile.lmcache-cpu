@@ -63,9 +63,8 @@ WORKDIR /opt/lmcache
 
 # common.txt becomes the wheel's install_requires, so it is patched
 # before the build. The drops and the prometheus_client cap lift are
-# Dockerfile.lmcache's, which has the reasons. Its other two patches do
-# not apply: rocm_core.txt is never read under NO_GPU_EXT=1, and
-# upstream already lifts the numpy cap on 3.14.
+# Dockerfile.lmcache's, which has the reasons. Its other patch does not
+# apply: rocm_core.txt is never read under NO_GPU_EXT=1.
 #
 # The torch pin is this lane's own. Upstream names a bare `torch`, which
 # on its own resolves PyPI's CUDA build, and the extensions link the

@@ -140,7 +140,7 @@ mistaken for the commit it came from. It also drives an immutable tag on
 every target:
 
 ```
-…/pytorch:2.15.0-10.2.0-full-gfx950-g<sha>
+…/pytorch:2.16.0-10.2.0-full-gfx950-g<sha>
 ```
 
 `BUILD_DATE` is the commit's own timestamp, not "now", for the same

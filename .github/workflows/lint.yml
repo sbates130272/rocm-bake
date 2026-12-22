@@ -184,8 +184,11 @@ jobs:
         # gate cover every pull request. If one is ever added here for
         # speed, this job silently stops covering README-only changes.
         #
-        # --scrub-check reads rocm-bake.hcl and the two markdown files
-        # and nothing else: no gh, no Docker, no registry. That is the
-        # whole reason the scrub is kept separate from version-check,
-        # which needs all three and cannot run on a bare runner.
+        # --scrub-check reads rocm-bake.hcl and the markdown files it
+        # generates into and nothing else: no gh, no Docker, no
+        # registry. That is the whole reason the scrub is kept separate
+        # from version-check, which needs all three and cannot run on a
+        # bare runner. It is also why the tags on build-targets.md are
+        # parsed out of the bake file rather than asked of
+        # `bake --print`.
         run: make version-scrub-check

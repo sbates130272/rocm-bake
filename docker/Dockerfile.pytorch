@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # PyTorch ROCm build from source, targeting gfx950 by default
 # Builds PyTorch with HIP support; PYTORCH_ROCM_ARCH selects the target
-# Requires PyTorch 2.15.0+ and ROCm 10.1+
+# Requires PyTorch 2.16.0+ and ROCm 10.1+
 
 # No default: rocm-bake.hcl is the only source. The second ARG fails a
 # build that was not passed one at parse time, instead of going empty.
