@@ -500,3 +500,40 @@ jobs:
     with:
       arch: ${{ matrix.arch }}
       dry_run: false
+
+  # The VM lane, started and not waited for.
+  #
+  # vm.yml installs the gfx1250 wheels from the public index into a
+  # guest with an emulated card. The moment that has something new to
+  # say is the moment the wheels are published, which is here and
+  # nowhere a cron can find: see the note on `on:` in vm.yml.
+  #
+  # Started with a dispatch, so its result is its own run's. Nothing in
+  # this workflow waits for it, and it cannot turn the weekly red. This
+  # job can only fail to start it, and that is a warning: the wheels
+  # are already out.
+  #
+  # Only after a publish in which every leg succeeded. `publish` is
+  # skipped on a weekly dispatched with push off or with a target list,
+  # and then there is nothing new on the index to test.
+  vm:
+    name: Start the VM lane
+    needs: [changed, publish]
+    if: >-
+      always()
+      && needs.changed.outputs.weekly == 'true'
+      && needs.publish.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch vm.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh workflow run vm.yml --repo "${GITHUB_REPOSITORY}" \
+               --ref "${GITHUB_REF_NAME}" -f publish=true; then
+            echo "::notice::started the VM lane on ${GITHUB_REF_NAME}"
+          else
+            echo "::warning title=VM lane not started::could not dispatch vm.yml. Start it by hand: gh workflow run vm.yml -f publish=true"
+          fi

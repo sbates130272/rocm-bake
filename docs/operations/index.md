@@ -99,7 +99,10 @@ need no card, on pull requests that touch them and on a schedule:
 weekly for the first, daily for the second.
 
 **`VM — gfx1250 wheels on an emulated GPU`** runs the `gfx1250` wheels
-in a QEMU guest, the one architecture with no card anywhere.
+in a QEMU guest, the one architecture with no card anywhere. It has no
+cron: the weekly starts it once the wheels are published, and that run
+is added to [data/vm/](https://sbates130272.github.io/rocm-bake/data/vm/). It also runs on pull requests that
+touch the lane, and those are not published.
 
 **`Docs`** builds this site and deploys it to `gh-pages`, preserving the
 `data/` directory already on that branch — that is where

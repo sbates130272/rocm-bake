@@ -1,6 +1,6 @@
 # Live Reports
 
-Two lanes publish measurements continuously, to two pages on the
+Three lanes publish measurements continuously, to three pages on the
 `gh-pages` branch. Neither is committed to `main` — the data only
 exists where it was produced.
 
@@ -28,6 +28,18 @@ exists where it was produced.
     issue as well. [How it works](operations/runners.md#the-nightly),
     [what it costs](operations/aws.md).
 
+-   __[VM Runs — data/vm/](https://sbates130272.github.io/rocm-bake/data/vm/)__
+
+    The published `gfx1250` wheels, installed with pip into a QEMU
+    guest whose GPU is an emulator, and serving a model: alone, through
+    LMCache, and through NIXL onto NVMe and NVMe-oF. Which stages pass,
+    time to `/health`, decode rate and a prefill served from the cache,
+    every run kept, with the runner each one drew.
+
+    Started by the weekly once the wheels are published, on a
+    GitHub-hosted runner. By hand:
+    `gh workflow run vm.yml -f publish=true`.
+
 </div>
 
 !!! danger "The two are not comparable"
@@ -40,6 +52,12 @@ exists where it was produced.
     A third set of numbers — isolated per-target costs under four cache
     conditions — lives on [Performance](performance/index.md), and is
     not comparable with either.
+
+    The VM page does not time builds at all. Its numbers are an
+    emulator's on four shared cores and measure no card, and they move
+    by a factor of two with the runner GitHub assigns: the same wheels
+    took 27 minutes on an EPYC and 50 on a Xeon. Compare a VM run only
+    with another VM run on the same runner.
 
 ## Browsing Older Runs
 
@@ -62,6 +80,15 @@ no per-target spans, no sampled series.
 
 The chart appears only once there are **two** runs to compare: one bar
 is not a series, and drawing it would imply a trend that cannot exist.
+
+**`data/vm/` is a table, plus a bar chart per metric.** `vmsite.py`
+writes a row per run — the build it installed, the runner it drew, and
+each of the five stages — with a `data/vm/<stamp>/` permalink that
+lists every check. Above the table: stage wall clock, time to
+`/health`, decode rate and the cached prefill, one bar group per run
+with the runner named under it, the newest 24 runs. A failed run is
+published like a passing one; a run whose guest never wrote a summary
+is not, and its workflow run is the record.
 
 !!! note "The *sampled* chart does not cover the AWS runs, and cannot"
     Not an oversight, and the distinction is narrower than "no chart".

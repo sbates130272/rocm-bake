@@ -1,5 +1,7 @@
 # rocm-bake
 
+[![VM lane: the gfx1250 wheels on an emulated GPU](https://github.com/sbates130272/rocm-bake/actions/workflows/vm.yml/badge.svg?branch=main)](https://github.com/sbates130272/rocm-bake/actions/workflows/vm.yml?query=branch%3Amain)
+
 Reproducible builds of PyTorch, torchvision, Triton, AITER, ATOM, CuPy,
 NIXL, MORI, vLLM and LMCache against ROCm, and the public pip indexes
 those builds are installed from.
@@ -39,19 +41,23 @@ writes the command for your card, ROCm version and installer, and
 
 ## Live Reports
 
-Two lanes publish measurements continuously, to the `gh-pages` branch.
+Three lanes publish measurements continuously, to the `gh-pages` branch.
 They are **not** comparable with each other.
 
 | | What it measures | Published | Older runs |
 | --- | --- | --- | --- |
 | **[Fleet runs][perf]** | Every wheel across all three SNOC nodes at once, instrumented — CPU, compiler-cache and registry traffic sampled throughout | on demand, from a build node | interactive chart, selector over every run |
 | **[Nightly builds][nightly]** | A warm bake on AWS CodeBuild, published to ECR: one architecture Monday to Saturday, all four on Sunday — phase wall clock and cache errors | 02:17 UTC, from CI | table of every run |
+| **[VM runs][vm]** | The published `gfx1250` wheels, installed with pip into a QEMU guest and serving a model on an emulated GPU — which stages pass, startup, decode rate and a cached prefill, with the runner each run drew | weekly, from CI, when the wheels are published | table of every run, a chart per metric |
 
 A fleet run is a parallel build across three nodes sharing a compiler
 cache; a nightly is sequential bakes on one rented machine. Both keep
 every run published, each behind a `<stamp>/` permalink — but only the
 fleet page has the sampled chart, because a rented machine has nothing
 to sample; the nightly page plots its wall clock per night and no more.
+A VM run times an emulator on a hosted runner and measures no card: it
+is there to show a stage that stopped passing or a time that moved
+between two builds of the wheels.
 Details: [Live reports][reports].
 
 For fleet runs, `make perf-serve` is the same chart on `:8090` for a
@@ -61,6 +67,7 @@ default — `PERF_BIND=` narrows it, `make perf-serve-stop` ends it.
 
 [perf]: https://sbates130272.github.io/rocm-bake/data/perf/
 [nightly]: https://sbates130272.github.io/rocm-bake/data/nightly/
+[vm]: https://sbates130272.github.io/rocm-bake/data/vm/
 [reports]: https://sbates130272.github.io/rocm-bake/reports/
 
 ## Versions
