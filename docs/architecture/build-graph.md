@@ -226,7 +226,7 @@ rather than killing a target at step 1 after work is committed.
 ```
 depgraph: these images are needed but not published, and nothing in
 this run builds them:
-  …/rocm-pytorch/pytorch:2.15.0-10.2.0-full-gfx1250
+  …/rocm-pytorch/pytorch:2.16.0-10.2.0-full-gfx1250
       needed by: aiter-wheel, lmcache-wheel, nixl-wheel,
                  torchvision-wheel, vllm-wheel
    build it with: make push-pytorch

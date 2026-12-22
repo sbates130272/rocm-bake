@@ -77,8 +77,9 @@ avoid `snoc-gaming`.
   assert. Bake passes every one, so a literal default was never read,
   which is how they drifted. `GIT_REF` and `VCS_REF` are the two
   exceptions, optional by design. `make
-  version-scrub` regenerates the tables in `README.md` and
-  `docs/reference/bake-variables.md`, and lint fails on drift.
+  version-scrub` regenerates the tables in `README.md`,
+  `docs/reference/bake-variables.md` and
+  `docs/reference/build-targets.md`, and lint fails on drift.
 - **`PUBLISHED_INPUTS=1` changes what a build reads.** Targets then
   take their inputs as registry refs by tag rather than as bake
   targets, so a changed Dockerfile upstream is *not* rebuilt — the tag
@@ -316,7 +317,11 @@ avoid `snoc-gaming`.
   places with different numbers. Take them from
   `docker buildx bake -f rocm-bake.hcl --print`, `grep -c` on the bake
   file and `ls docker/Dockerfile.*`, or leave the number out.
-  `make version-scrub` covers only the two version tables.
+  `make version-scrub` covers the two version tables and, on
+  `docs/reference/build-targets.md`, everything between a pair of
+  `BUILD_*` markers: the tag table, the resolved tags, the groups
+  table, the Dockerfile table and the lifecycle diagram. Everything
+  else is still by hand.
 - **The Image Sizes page is published by hand, one file per
   architecture.** `make image-publish PUSH=1` from a fleet node reads
   Zot for `IMAGE_ARCH` and writes `data/images/<arch>.json` plus an

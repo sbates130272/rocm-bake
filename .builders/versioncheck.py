@@ -18,8 +18,9 @@ Three jobs, deliberately not entangled:
       registry, so it runs on the fleet. Never writes a file.
 
   scrub    (--scrub, --scrub-check)
-      Regenerates the marker blocks in README.md and
-      docs/reference/bake-variables.md from rocm-bake.hcl alone. No
+      Regenerates the marker blocks in README.md,
+      docs/reference/bake-variables.md and
+      docs/reference/build-targets.md from rocm-bake.hcl alone. No
       network at all, which is what lets it gate every pull request
       in lint.yml - where the report could not run.
 
@@ -47,6 +48,7 @@ Usage: .builders/versioncheck.py [--markdown] [--no-zot]
 import argparse
 import base64
 import contextlib
+import difflib
 import json
 import os
 import re
@@ -362,6 +364,11 @@ BAKE_TABLE_VARS = [c["var"] for c in COMPONENTS
 SCRUB_TARGETS = [
     ("README.md", "VERSIONS"),
     ("docs/reference/bake-variables.md", "BAKE_VERSIONS"),
+    ("docs/reference/build-targets.md", "BUILD_TARGETS"),
+    ("docs/reference/build-targets.md", "BUILD_TAGS"),
+    ("docs/reference/build-targets.md", "BUILD_GROUPS"),
+    ("docs/reference/build-targets.md", "BUILD_DOCKERFILES"),
+    ("docs/reference/build-targets.md", "BUILD_LIFECYCLE"),
 ]
 
 
@@ -399,6 +406,176 @@ def bake_defaults():
             if d:
                 out[m.group("name")] = d.group("value")
     return out
+
+
+TARGET_RE = re.compile(
+    r'^target\s+"(?P<name>[A-Za-z0-9_-]+)"\s*\{(?P<body>.*?)^\}',
+    re.M | re.S)
+GROUP_RE = re.compile(
+    r'^group\s+"(?P<name>[A-Za-z0-9_-]+)"\s*\{(?P<body>.*?)^\}',
+    re.M | re.S)
+# The first element of a target's `tags`, which is always the versioned
+# one: a string literal, or the name of a top-level value such as
+# PUB_SRC.
+FIRST_TAG_RE = re.compile(
+    r'^\s*tags\s*=\s*(?:compact\()?\[\s*'
+    r'(?P<first>"[^"\n]*"|[A-Za-z_][A-Za-z0-9_]*)', re.M)
+# `${X != "" ? "a" : "b"}`, the one conditional a tag carries.
+TAG_COND_RE = re.compile(
+    r'\$\{(\w+) != "" \? "((?:[^"$]|\$\{\w+\})*)" : "([^"]*)"\}')
+TAG_PREFIX = "${REGISTRY}/${REGISTRY_NAME}/"
+ARCH_TAG_LINE = 'ARCH_TAG = replace(PYTORCH_ROCM_ARCH, ";", "_")'
+
+
+def bake_tags(defaults):
+    """[(target, repository, tag template)] in declaration order.
+
+    The template keeps its ${VAR} references; only a conditional is
+    folded, against the defaults, so pytorch-src reads as it is tagged
+    when GIT_REF is empty.
+
+    Regexes over the file rather than `docker buildx bake --print`,
+    which would be exact: the scrub gates every pull request from a
+    job with no Docker, and that is worth more than the generality. So
+    anything this cannot read is an error, not a guess - a tag written
+    in a shape these patterns do not know stops the scrub and says so.
+
+    A target with no `tags` is one that is only inherited from.
+    """
+    text = (ROOT / "rocm-bake.hcl").read_text()
+    out = []
+    for m in TARGET_RE.finditer(text):
+        name = m.group("name")
+        t = FIRST_TAG_RE.search(m.group("body"))
+        if not t:
+            continue
+        ref = t.group("first")
+        if ref.startswith('"'):
+            ref = ref[1:-1]
+        else:
+            named = re.search(r'^%s\s*=\s*"(.*)"\s*$' % re.escape(ref),
+                              text, re.M)
+            if not named:
+                raise ValueError("target %s: tags name %s, which is not a "
+                                 "top-level string in rocm-bake.hcl"
+                                 % (name, ref))
+            ref = named.group(1)
+        if not ref.startswith(TAG_PREFIX):
+            raise ValueError("target %s: first tag %r does not start with "
+                             "%s" % (name, ref, TAG_PREFIX))
+        ref = TAG_COND_RE.sub(
+            lambda c: c.group(2) if defaults.get(c.group(1)) else c.group(3),
+            ref[len(TAG_PREFIX):])
+        repo, sep, tag = ref.partition(":")
+        if not sep or '"' in tag:
+            raise ValueError("target %s: cannot read a tag out of %r"
+                             % (name, ref))
+        out.append((name, repo, tag))
+    if not out:
+        raise ValueError("no target with tags found in rocm-bake.hcl")
+    return out
+
+
+def bake_groups():
+    """[(group, [members])] in declaration order."""
+    text = (ROOT / "rocm-bake.hcl").read_text()
+    out = []
+    for m in GROUP_RE.finditer(text):
+        body = re.search(r'targets\s*=\s*\[(.*?)\]', m.group("body"), re.S)
+        if not body:
+            raise ValueError("group %s: no targets list" % m.group("name"))
+        out.append((m.group("name"),
+                    re.findall(r'"([A-Za-z0-9_-]+)"', body.group(1))))
+    if not out:
+        raise ValueError("no group found in rocm-bake.hcl")
+    return out
+
+
+INHERITS_RE = re.compile(r'^\s*inherits\s*=\s*\[([^\]]*)\]', re.M)
+DOCKERFILE_RE = re.compile(r'^\s*dockerfile\s*=\s*"([^"]+)"', re.M)
+# A named context that is another target.
+TARGET_REF_RE = re.compile(r'"target:([A-Za-z0-9_-]+)"')
+# The image rocm-runtime is pruned from, in its Docker Hub spelling.
+SDK_IMAGE_RE = re.compile(
+    r'^\s*SDK_IMAGE\s*=\s*DOCKERHUB == "" \? "([^"]+)"', re.M)
+
+
+def bake_lineage():
+    """{target: [its own body, then each one it inherits, nearest first]}.
+
+    bake merges a target over what it inherits: a scalar such as
+    `dockerfile` comes from the nearest body that sets one, and a map
+    such as `contexts` is the union of them all. Verified against
+    `bake --print` for every target on 2026-12-17.
+
+    Single inheritance only, which is all rocm-bake.hcl uses. A second
+    parent brings in bake's ordering rule between parents, so it is
+    refused here rather than guessed at.
+    """
+    text = (ROOT / "rocm-bake.hcl").read_text()
+    bodies = {m.group("name"): m.group("body")
+              for m in TARGET_RE.finditer(text)}
+    out = {}
+    for name in bodies:
+        chain, seen, at = [], set(), name
+        while at is not None:
+            if at not in bodies or at in seen:
+                raise ValueError("target %s: cannot follow inherits "
+                                 "through %s" % (name, at))
+            seen.add(at)
+            chain.append(bodies[at])
+            m = INHERITS_RE.search(bodies[at])
+            parents = (re.findall(r'"([A-Za-z0-9_-]+)"', m.group(1))
+                       if m else [])
+            if len(parents) > 1:
+                raise ValueError("target %s inherits from %d targets; "
+                                 "bake_lineage() reads one"
+                                 % (at, len(parents)))
+            at = parents[0] if parents else None
+        out[name] = chain
+    return out
+
+
+def bake_dockerfiles(defaults):
+    """[(dockerfile, [targets built from it])] in declaration order."""
+    lineage = bake_lineage()
+    out = {}
+    for target, _repo, _tag in bake_tags(defaults):
+        found = None
+        for body in lineage[target]:
+            found = DOCKERFILE_RE.search(body)
+            if found:
+                break
+        if not found:
+            raise ValueError("target %s: no dockerfile, its own or "
+                             "inherited" % target)
+        out.setdefault(found.group(1), []).append(target)
+    return list(out.items())
+
+
+def bake_edges():
+    """{target: the targets it takes as named contexts}.
+
+    Comment lines go first: several of them quote the "target:x"
+    syntax they are explaining.
+    """
+    out = {}
+    for name, chain in bake_lineage().items():
+        code = "\n".join(line for body in chain
+                         for line in body.splitlines()
+                         if not line.lstrip().startswith("#"))
+        out[name] = set(TARGET_REF_RE.findall(code))
+    return out
+
+
+def fill(what, template, values):
+    """`template` with every ${VAR} replaced, or ValueError."""
+    missing = [v for v in re.findall(r"\$\{(\w+)\}", template)
+               if not values.get(v)]
+    if missing or "${" in re.sub(r"\$\{\w+\}", "", template):
+        raise ValueError("%s: cannot resolve %r from the defaults (%s)"
+                         % (what, template, ", ".join(missing) or "shape"))
+    return re.sub(r"\$\{(\w+)\}", lambda v: values[v.group(1)], template)
 
 
 # ─── transports ───────────────────────────────────────────────────
@@ -1004,7 +1181,134 @@ def bake_table(defaults):
     return "\n".join(rows)
 
 
-GENERATORS = {"VERSIONS": readme_table, "BAKE_VERSIONS": bake_table}
+def targets_table(defaults):
+    """Target, repository and tag shape on docs/reference/build-targets.md.
+
+    ${ARCH_TAG} is shown as ${ARCH}, the name the rest of the docs use
+    for it. The note is derived, not kept: a tag naming neither the
+    architecture nor ROCm is one artifact for every card.
+    """
+    rows = ["| Target | Repository | Versioned tag |", "| --- | --- | --- |"]
+    for target, repo, tag in bake_tags(defaults):
+        shared = "${ARCH_TAG}" not in tag and "${ROCM_VERSION}" not in tag
+        rows.append("| `%s` | `%s` | `%s`%s |"
+                    % (target, repo, tag.replace("${ARCH_TAG}", "${ARCH}"),
+                       " (no arch, no ROCm)" if shared else ""))
+    return "\n".join(rows)
+
+
+def tags_block(defaults):
+    """Those tags with every default filled in.
+
+    This is the block that used to be written by hand and went stale on
+    every bump: on 2026-12-17 it still named vLLM v0.34.0, NIXL v1.5.2,
+    ATOM v0.1.10 and LMCache v0.5.8 against pins of v0.35.0, v1.6.0,
+    v0.1.12 and v0.5.9, and had never listed pytorch-test at all.
+    """
+    text = (ROOT / "rocm-bake.hcl").read_text()
+    if ARCH_TAG_LINE not in text:
+        raise ValueError("rocm-bake.hcl no longer derives ARCH_TAG as\n"
+                         "    %s\nand tags_block() fills it in that way"
+                         % ARCH_TAG_LINE)
+    values = dict(defaults)
+    values["ARCH_TAG"] = defaults.get("PYTORCH_ROCM_ARCH", "").replace(
+        ";", "_")
+    lines = ["%s:%s" % (repo, fill("target %s" % target, tag, values))
+             for target, repo, tag in bake_tags(defaults)]
+    return "```text\n%s\n```" % "\n".join(lines)
+
+
+def groups_table(defaults):
+    """The bake groups and their members."""
+    rows = ["| Group | Members |", "| --- | --- |"]
+    for group, members in bake_groups():
+        rows.append("| `%s` | %s |"
+                    % (group, ", ".join("`%s`" % t for t in members)))
+    return "\n".join(rows)
+
+
+def dockerfiles_table(defaults):
+    """Which Dockerfile each target is built from.
+
+    The page says once that they all live in docker/, so the directory
+    is left off a path that starts with it.
+    """
+    rows = ["| File | Produces |", "| --- | --- |"]
+    for path, targets in bake_dockerfiles(defaults):
+        rows.append("| `%s` | %s |"
+                    % (path.removeprefix("docker/"),
+                       ", ".join("`%s`" % t for t in targets)))
+    return "\n".join(rows)
+
+
+# The images on the Image Lifecycle diagram, in the order they are
+# drawn, each with the lines under its name. Which targets these are
+# and what to say about them is the only part kept here: the names
+# they publish under, the versions and the arrows are all read from
+# rocm-bake.hcl.
+LIFECYCLE = [
+    ("rocm-runtime", ["pruned to one arch", "one layer"]),
+    ("pytorch-base", ["+ Python ${PYTHON_VERSION}", "+ dev tools",
+                      "+ sccache client"]),
+    ("pytorch", ["built from source", "+ HIP/ROCm", "+ our triton wheel"]),
+    ("pytorch-run", ["torch wheel installed", "no build tools"]),
+]
+
+
+def lifecycle_diagram(defaults):
+    """The Image Lifecycle flowchart: build order among LIFECYCLE.
+
+    An arrow is a named context, a -> b where b takes "target:a", with
+    the arrows another path already implies left out. That is build
+    order, not layering, and the two differ in one place worth
+    knowing: `runtime` is built FROM rocm-runtime and only copies
+    site-packages out of `pytorch`, so its arrow from rocm-runtime is
+    one of those left out.
+    """
+    lineage, edges = bake_lineage(), bake_edges()
+    repos = {t: repo for t, repo, _tag in bake_tags(defaults)}
+    nodes = [t for t, _lines in LIFECYCLE]
+    unknown = [t for t in nodes if t not in repos]
+    if unknown:
+        raise ValueError("LIFECYCLE names %s, which rocm-bake.hcl does not "
+                         "build" % ", ".join(unknown))
+    ident = {t: re.sub(r"\W", "_", repos[t]) for t in nodes}
+
+    # What each node is built after, among the nodes themselves.
+    after = {t: [a for a in nodes if a in edges[t]] for t in nodes}
+
+    def reaches(a, t, seen=()):
+        return any(b == a or (b not in seen and reaches(a, b, seen + (t,)))
+                   for b in after[t])
+
+    out = ["```mermaid", "flowchart LR"]
+    arrows = []
+    for t in nodes:
+        sdk = SDK_IMAGE_RE.search("\n".join(lineage[t]))
+        if sdk:
+            out.append('    upstream["%s"]'
+                       % fill("SDK_IMAGE", sdk.group(1), defaults))
+            arrows.append("    upstream --> %s" % ident[t])
+    if not arrows:
+        raise ValueError("none of %s sets SDK_IMAGE in the shape "
+                         "lifecycle_diagram() reads, so the diagram has "
+                         "no upstream image" % ", ".join(nodes))
+    for t, lines in LIFECYCLE:
+        text = "<br/>".join(["<b>%s</b>" % repos[t]]
+                            + [fill("LIFECYCLE %s" % t, line, defaults)
+                               for line in lines])
+        out.append('    %s["%s"]' % (ident[t], text))
+        arrows += ["    %s --> %s" % (ident[a], ident[t])
+                   for a in after[t]
+                   if not any(b != a and reaches(a, b) for b in after[t])]
+    return "\n".join(out + arrows + ["```"])
+
+
+GENERATORS = {"VERSIONS": readme_table, "BAKE_VERSIONS": bake_table,
+              "BUILD_TARGETS": targets_table, "BUILD_TAGS": tags_block,
+              "BUILD_GROUPS": groups_table,
+              "BUILD_DOCKERFILES": dockerfiles_table,
+              "BUILD_LIFECYCLE": lifecycle_diagram}
 
 
 def splice(text, marker, body):
@@ -1041,7 +1345,12 @@ def scrub(defaults, write):
     for relpath, marker in SCRUB_TARGETS:
         path = ROOT / relpath
         text = path.read_text()
-        body = GENERATORS[marker](defaults)
+        try:
+            body = GENERATORS[marker](defaults)
+        except ValueError as e:
+            print("%s: cannot generate %s: %s" % (relpath, marker, e),
+                  file=sys.stderr)
+            return -1
         updated, current = splice(text, marker, body)
         if updated is None:
             print("%s: no <!-- BEGIN %s --> marker" % (relpath, marker),
@@ -1052,7 +1361,7 @@ def scrub(defaults, write):
         drifted += 1
         if write:
             path.write_text(updated)
-            print("  regenerated %s" % relpath)
+            print("  regenerated %s (%s)" % (relpath, marker))
         else:
             report_drift(relpath, marker, current, body)
     return drifted
@@ -1072,14 +1381,23 @@ def report_drift(relpath, marker, current, wanted):
         m = cell.match(line.strip())
         if m:
             was[m.group(1).strip()] = m.group(2)
+    named = False
     for line in wanted.splitlines():
         m = cell.match(line.strip())
         if not m:
             continue
         key, now = m.group(1).strip(), m.group(2)
         if was.get(key, now) != now:
+            named = True
             print("  %-18s table says %s, rocm-bake.hcl says %s"
                   % (key, was[key], now), file=sys.stderr)
+    # A block that is not a table of `value` cells - the resolved tags,
+    # a row added or removed - names nothing above. Show the lines.
+    if not named:
+        for line in difflib.unified_diff(
+                current.splitlines(), wanted.splitlines(), lineterm="", n=0):
+            if line[:1] in "+-" and line[:3] not in ("+++", "---"):
+                print("  %s" % line, file=sys.stderr)
     print("\nrocm-bake.hcl is the single source for every version a build\n"
           "reads. These tables are generated from it.\n\n"
           "Run:  make version-scrub\nand commit the result.\n",

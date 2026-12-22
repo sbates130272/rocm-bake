@@ -84,11 +84,15 @@ WATCHDOG = "atom/distributed/nccl_watchdog.py"
 # call ("gloo refuses the call"); this is a third case it could not know
 # about.
 #
-# The conservative alternative, if a capture ever does misbehave here, is to
-# put the engine back on the implementation ATOM was written against:
-# TORCH_DIST_USE_NCCL2=0 in the environment selects the legacy
-# ProcessGroupNCCL (torch/distributed/distributed_c10d.py gates on exactly
-# that variable). This patch means it is not required.
+# There is no longer a way back to the implementation ATOM was written
+# against. On torch 2.15, TORCH_DIST_USE_NCCL2=0 selected the legacy
+# ProcessGroupNCCL. torch 2.16 honours that variable only when legacy is
+# built, and in an OSS build it is not: ProcessGroupNCCL is an alias of
+# ProcessGroupNCCL2. Measured on our 2.16.0 gfx1201 build, 2026-12-17:
+# with the variable unset and with it 0 alike, a one-rank "nccl" group is
+# a ProcessGroupNCCL2, all_reduce works on it, and
+# _wait_for_pending_works raises the RuntimeError above. So this patch
+# is the only way past it.
 WATCHDOG_OLD = """        if backend == "nccl":
             group._wait_for_pending_works()"""
 

@@ -270,9 +270,10 @@ after the server did. Published runs are frozen and stop polling.
 `version-check` needs the network. `version-scrub` reads
 `rocm-bake.hcl` and nothing else, which is what lets
 `version-scrub-check` gate every pull request; the tables it generates
-live between `<!-- BEGIN VERSIONS -->` markers in `README.md` and
+live between `<!-- BEGIN VERSIONS -->` markers in `README.md`,
 `<!-- BEGIN BAKE_VERSIONS -->` markers in
-[Bake variables](bake-variables.md).
+[Bake variables](bake-variables.md), and the `BUILD_*` markers in
+[Build targets](build-targets.md).
 
 ## Documentation
 

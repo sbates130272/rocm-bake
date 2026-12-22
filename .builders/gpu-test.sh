@@ -25,7 +25,7 @@ WITH_TRITON=1
 REGISTRY="${REGISTRY:-$(python3 -I "$(dirname "${BASH_SOURCE[0]}")/fleet.py" \
     --make 2>/dev/null | sed -n 's/^FLEET_REGISTRY=//p')}"
 REGISTRY_NAME="${REGISTRY_NAME:-rocm-pytorch}"
-PYTORCH_VERSION="${PYTORCH_VERSION:-2.15.0}"
+PYTORCH_VERSION="${PYTORCH_VERSION:-2.16.0}"
 # Same awk as the Makefile's BAKE_DEFAULTS and bench.sh's bake_default:
 # rocm-bake.hcl is the single source, so no copy of the version here.
 ROCM_VERSION="${ROCM_VERSION:-$(awk '

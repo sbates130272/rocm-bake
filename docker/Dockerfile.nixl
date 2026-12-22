@@ -1,4 +1,11 @@
 # syntax=docker/dockerfile:1
+# check=skip=SecretsUsedInArgOrEnv
+# ^ That rule goes by name. It reads the KEY in SCCACHE_S3_KEY_PREFIX
+#   and SCCACHE_WEBDAV_KEY_PREFIX as a credential, and those are
+#   sccache's own names for a path prefix in its store. It warned four
+#   times a target on every build. Real credentials reach a build by
+#   --mount=type=secret, never by ARG or ENV.
+#
 # NIXL (github.com/ai-dynamo/nixl) and its UCX transport, built as a
 # standalone wheel for ROCm.
 #
@@ -238,7 +245,7 @@ WORKDIR /opt/nixl
 
 # NIXL pins torch==2.11.* in [build-system].requires. `python -m build
 # --no-isolation` verifies that list against the environment before it
-# calls the backend, so the pin fails against our 2.15.0 even though
+# calls the backend, so the pin fails against our 2.16.0 even though
 # nothing in the meson build cares which torch minor it is — the
 # dependency exists so the torch-tensor binding has headers to compile
 # against. Relax it to a bare `torch` rather than installing a second,
