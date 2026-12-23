@@ -18,6 +18,12 @@ the page says which builds of each a run used.
 HTML as well as markdown, as in nightlysite.py: gh-pages carries a
 .nojekyll, so a directory with no index.html is a 404.
 
+Those pages are the archive. The page people are sent to is in the
+docs site, docs/vm-runs.md, drawn in the browser by
+docs/javascripts/vm.js from the index.json written here. That file
+has a reader outside this script: change its shape and change vm.js
+with it. STAGES, STAGE_TITLES and COLOURS are repeated there too.
+
 The workflow publishes a run when it is started with publish=true,
 which the weekly does once the wheels are out; see vm.yml. Each run
 also says which runner it drew, because that decides every time on
@@ -30,7 +36,8 @@ Reads:
 
 Writes beside them:
 
-    data/vm/runs.json           newest first
+    data/vm/runs.json           the stamps, newest first
+    data/vm/index.json          every run without its checks, for vm.js
     data/vm/index.md, index.html
     data/vm/<stamp>/index.html  one run, every check
     data/vm/*.svg               one chart per charted metric
@@ -292,6 +299,25 @@ def build_of(run):
     return run.get("rocm_torch") or "?"
 
 
+def index_entry(run):
+    """One run as docs/javascripts/vm.js reads it.
+
+    The summary without its checks, which are most of its bytes and
+    which the docs page fetches for the one run it shows in full. The
+    runner comes in both forms so the short one is worked out in one
+    place.
+    """
+    return {
+        "stamp": run["stamp"],
+        "build": build_of(run),
+        "runner": runner_of(run),
+        "runner_cpu": runner_of(run, short=False),
+        "stages": [{"name": st.get("name"), "result": st.get("result"),
+                    "metrics": st.get("metrics") or {}}
+                   for st in run["stages"]],
+    }
+
+
 def page(title, body):
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -332,7 +358,8 @@ def write_index(root, runs):
     (root / "index.html").write_text(page("VM runs", f"""<h1>VM runs</h1>
 <p class="sub">The published wheels, installed with pip into a
 QEMU guest and serving a model on an emulated GPU, on a GitHub-hosted
-runner. One run a week, started when the wheels are published.</p>
+runner. One run a week, started when the wheels are published.
+<a href="../../vm-runs/">The same runs in the docs site</a>.</p>
 <div class="note">{NOTE}</div>
 {chart_html}
 <table>
@@ -436,6 +463,8 @@ def main(argv):
 
     (root / "runs.json").write_text(
         json.dumps([r["stamp"] for r in runs], indent=2) + "\n")
+    (root / "index.json").write_text(json.dumps(
+        {"runs": [index_entry(r) for r in runs]}, indent=1) + "\n")
     write_index(root, runs)
     for r in runs:
         write_run(root, r)

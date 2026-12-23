@@ -75,6 +75,7 @@ extra_javascript:
   - https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js
   - javascripts/bench.js
   - javascripts/images.js
+  - javascripts/vm.js
   - javascripts/wheels.js
 
 extra_css:
@@ -89,10 +90,10 @@ nav:
   - Install Wheels: wheels.md
   - Live Reports:
       - reports.md
+      - VM Runs (emulated GPU): vm-runs.md
       - Wheel Indexes ↗: https://sbates130272.github.io/rocm-bake/data/wheels/
       - Fleet Runs (SNOC) ↗: https://sbates130272.github.io/rocm-bake/data/perf/
       - Nightly Builds (AWS) ↗: https://sbates130272.github.io/rocm-bake/data/nightly/
-      - VM Runs (emulated GPU) ↗: https://sbates130272.github.io/rocm-bake/data/vm/
   - Performance:
       - performance/index.md
       - Methodology: performance/methodology.md

@@ -300,8 +300,8 @@ avoid `snoc-gaming`.
   ignored anywhere else.
 - **A VM run's times belong to the runner it drew.** The same wheels
   took 27 minutes on a hosted EPYC 9V45 and 50 on a Xeon 8573C
-  (2026-12-17). `data/vm/` names the runner in every row and under
-  every bar group; read a run that doubled against that before reading
+  (2026-12-17). The VM Runs page names the runner in every row and
+  under every bar group; read a run that doubled against that before reading
   it as a regression. Summaries published before the runner was kept
   show a dash.
 
@@ -360,6 +360,14 @@ avoid `snoc-gaming`.
   trap. A repo never built for the architecture still falls back to a
   `noarch` tag, which is how `runtime:2.14.1` appears on a gfx1250
   page.
+- **The VM Runs page is drawn by the site, from data a docs deploy
+  does not write.** `vmsite.py` writes `data/vm/index.json` and
+  `docs/javascripts/vm.js` reads it; the stage names, titles and
+  colours are in both. Change one and check the other. A published VM
+  run rewrites that file and a docs deploy only preserves it, so a
+  change to its shape reaches the site at the next published run, not
+  at the merge. Until `index.json` exists `vm.js` reads `runs.json`
+  and each run's `summary.json`, with the runner's name unshortened.
 - **A section title in the sidebar is a link only if its first page is
   `index.md`.** Otherwise the theme draws it as a lighter label.
   `docs/stylesheets/extra.css` evens out the colour; it does not make

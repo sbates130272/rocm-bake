@@ -16,6 +16,7 @@ needs a test and not a comment:
     a run published without one -> an em dash, and the page still builds
     a failed stage              -> on the page as a failure, not left out
     one run                     -> no chart: one bar is not a series
+    index.json                  -> what docs/javascripts/vm.js reads from it
 
 The second matters because summaries are never rewritten: every run
 published before the runner was kept stays on the page as it was.
@@ -136,6 +137,31 @@ def test_one_run_draws_no_chart():
     check("but a page", "index.html" in out, True)
 
 
+def test_index_json_is_what_the_docs_page_reads():
+    """docs/javascripts/vm.js draws the site's page from this file alone."""
+    out = build({"20261217T191000Z": summary(),
+                 "20261220T120000Z": summary(EPYC),
+                 "20261227T120000Z": summary(XEON, fail="nixl-nvme")})
+    runs = json.loads(out["index.json"])["runs"]
+    check("newest first", [r["stamp"] for r in runs],
+          ["20261227T120000Z", "20261220T120000Z", "20261217T191000Z"])
+    new, _, old = runs
+    check("the keys vm.js names", sorted(new),
+          ["build", "runner", "runner_cpu", "stages", "stamp"])
+    check("the runner, short", new["runner"], "Xeon 8573C")
+    check("and in full", new["runner_cpu"], XEON)
+    check("no runner is null, not a dash", old["runner"], None)
+    check("every stage, in order", [st["name"] for st in new["stages"]],
+          ["install"] + vmsite.STAGES)
+    failed = [st["name"] for st in new["stages"] if st["result"] == "fail"]
+    check("the failure is carried", failed, ["nixl-nvme"])
+    check("a stage's keys", sorted(new["stages"][1]),
+          ["metrics", "name", "result"])
+    check("the metrics the charts plot",
+          {"seconds", "startup_s", "decode_tps", "cached_s"}
+          <= set(new["stages"][1]["metrics"]), True)
+
+
 def main() -> int:
     tests = [
         test_runner_is_named_short,
@@ -143,6 +169,7 @@ def main() -> int:
         test_runner_is_under_each_bar_group,
         test_failed_stage_is_published_as_a_failure,
         test_one_run_draws_no_chart,
+        test_index_json_is_what_the_docs_page_reads,
     ]
     failed = 0
     for test in tests:

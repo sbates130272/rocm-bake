@@ -28,16 +28,91 @@
 #bench-summary,
 #images-table,
 #images-wheels,
-#images-caches {
+#images-caches,
+#vm-table,
+#vm-run {
   overflow-x: auto;
 }
 
 #bench-summary table,
 #images-table table,
 #images-wheels table,
-#images-caches table {
+#images-caches table,
+#vm-run table {
   width: 100%;
   font-size: 0.75rem;
+}
+
+/* The VM runs table (javascripts/vm.js) is eight columns in a text
+   column's width: the theme's own table size, tighter cells, and
+   lines that break only where the script put a break. Narrower than
+   that it scrolls, as every table here does. */
+#vm-table table {
+  width: 100%;
+  font-size: 0.64rem;
+}
+
+/* The theme makes a table an inline block so that it can scroll, and
+   a width then stretches the border and not the rows. These two sit
+   in containers that scroll themselves. */
+#vm-table table,
+#vm-run table {
+  display: table;
+}
+
+#vm-table th,
+#vm-table td {
+  padding: 0.7em 0.65em;
+}
+
+/* The theme gives every header cell a 5rem floor, which is what
+   pushed the last two stages off the edge. */
+#vm-table th {
+  min-width: 0;
+}
+
+#vm-table td {
+  white-space: nowrap;
+}
+
+#vm-table td code {
+  font-size: 0.9em;
+  padding: 0;
+  background: none;
+}
+
+/* The VM runs page (javascripts/vm.js). A failure is said in words
+   and in weight, not in a colour: the stage colours are the only hues
+   on that page and none of them means "bad". */
+.vm-fail {
+  font-weight: 700;
+}
+
+.vm-skip,
+.vm-bits,
+.vm-metrics {
+  color: var(--md-default-fg-color--light);
+}
+
+.vm-metrics {
+  font-size: 0.7rem;
+}
+
+#vm-run h3 small {
+  font-weight: 400;
+}
+
+#vm-run th {
+  white-space: nowrap;
+}
+
+/* One stage's checks under another's: the same three columns. */
+#vm-run h3 ~ table th:first-child {
+  width: 4.5rem;
+}
+
+#vm-run h3 ~ table th:nth-child(2) {
+  width: 38%;
 }
 
 #bench-summary small {

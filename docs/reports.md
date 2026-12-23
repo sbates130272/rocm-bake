@@ -1,8 +1,9 @@
 # Live Reports
 
-Three lanes publish measurements continuously, to three pages on the
-`gh-pages` branch. Neither is committed to `main` — the data only
-exists where it was produced.
+Three lanes publish measurements continuously, to the `gh-pages`
+branch. None of it is committed to `main` — the data only exists where
+it was produced. Two of the three are pages of their own under
+`data/`; the VM lane's is a page of this site.
 
 <div class="grid cards" markdown>
 
@@ -28,7 +29,7 @@ exists where it was produced.
     issue as well. [How it works](operations/runners.md#the-nightly),
     [what it costs](operations/aws.md).
 
--   __[VM Runs — data/vm/](https://sbates130272.github.io/rocm-bake/data/vm/)__
+-   __[VM Runs](vm-runs.md)__
 
     The published `gfx1250` wheels, installed with pip into a QEMU
     guest whose GPU is an emulator, and serving a model: alone, through
@@ -81,14 +82,21 @@ no per-target spans, no sampled series.
 The chart appears only once there are **two** runs to compare: one bar
 is not a series, and drawing it would imply a trend that cannot exist.
 
-**`data/vm/` is a table, plus a bar chart per metric.** `vmsite.py`
-writes a row per run — the build it installed, the runner it drew, and
-each of the five stages — with a `data/vm/<stamp>/` permalink that
-lists every check. Above the table: stage wall clock, time to
-`/health`, decode rate and the cached prefill, one bar group per run
-with the runner named under it, the newest 24 runs. A failed run is
-published like a passing one; a run whose guest never wrote a summary
-is not, and its workflow run is the record.
+**[VM Runs](vm-runs.md) is a table, a bar chart per metric, and one
+run in full.** A row per run — the build it installed, the runner it
+drew, and each of the five stages. Under the table: stage wall clock,
+time to `/health`, decode rate and the cached prefill, one bar group
+per run with the runner named under it, the newest 24 runs. Then every
+check of whichever run is chosen. A failed run is published like a
+passing one; a run whose guest never wrote a summary is not, and its
+workflow run is the record.
+
+It is the one report drawn by this site and not beside it:
+`vmsite.py` writes `data/vm/index.json` and the page fetches it, as
+[Image Sizes](reference/image-sizes.md) does with its own data. The
+plain pages `vmsite.py` also writes are still at
+[data/vm/](https://sbates130272.github.io/rocm-bake/data/vm/), with a
+`data/vm/<stamp>/` permalink per run.
 
 !!! note "The *sampled* chart does not cover the AWS runs, and cannot"
     Not an oversight, and the distinction is narrower than "no chart".
