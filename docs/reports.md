@@ -1,8 +1,9 @@
 # Live Reports
 
-Three lanes publish measurements continuously, to three pages on the
-`gh-pages` branch. Neither is committed to `main` — the data only
-exists where it was produced.
+Three lanes publish measurements continuously, to the `gh-pages`
+branch. None of it is committed to `main` — the data only exists where
+it was produced. Two of the three are pages of their own under
+`data/`; the VM lane's is a page of this site.
 
 <div class="grid cards" markdown>
 
@@ -28,7 +29,7 @@ exists where it was produced.
     issue as well. [How it works](operations/runners.md#the-nightly),
     [what it costs](operations/aws.md).
 
--   __[VM Runs — data/vm/](https://sbates130272.github.io/rocm-bake/data/vm/)__
+-   __[VM Runs](vm-runs.md)__
 
     The published `gfx1250` wheels, installed with pip into a QEMU
     guest whose GPU is an emulator, and serving a model: alone, through
@@ -81,14 +82,21 @@ no per-target spans, no sampled series.
 The chart appears only once there are **two** runs to compare: one bar
 is not a series, and drawing it would imply a trend that cannot exist.
 
-**`data/vm/` is a table, plus a bar chart per metric.** `vmsite.py`
-writes a row per run — the build it installed, the runner it drew, and
-each of the five stages — with a `data/vm/<stamp>/` permalink that
-lists every check. Above the table: stage wall clock, time to
-`/health`, decode rate and the cached prefill, one bar group per run
-with the runner named under it, the newest 24 runs. A failed run is
-published like a passing one; a run whose guest never wrote a summary
-is not, and its workflow run is the record.
+**[VM Runs](vm-runs.md) is a table, a bar chart per metric, and one
+run in full.** A row per run — the build it installed, the runner it
+drew, and each of the five stages. Under the table: stage wall clock,
+time to `/health`, decode rate and the cached prefill, one bar group
+per run with the runner named under it, the newest 24 runs. Then every
+check of whichever run is chosen. A failed run is published like a
+passing one; a run whose guest never wrote a summary is not, and its
+workflow run is the record.
+
+It is the one report drawn by this site and not beside it:
+`vmsite.py` writes `data/vm/index.json` and the page fetches it, as
+[Image Sizes](reference/image-sizes.md) does with its own data. The
+plain pages `vmsite.py` also writes are still at
+[data/vm/](https://sbates130272.github.io/rocm-bake/data/vm/), with a
+`data/vm/<stamp>/` permalink per run.
 
 !!! note "The *sampled* chart does not cover the AWS runs, and cannot"
     Not an oversight, and the distinction is narrower than "no chart".
@@ -137,21 +145,23 @@ narrowed to. A published run is frozen and stops polling.
 
 ## What Each Publishes
 
-| | Fleet runs | Nightly |
-| --- | --- | --- |
-| Where | `data/perf/<stamp>/` | `data/nightly/<stamp>/<arch>/` |
-| Who runs it | an operator, on demand | `schedule:`, nightly; Sunday's is the weekly |
-| Machines | three, in parallel | one per architecture, one after another |
-| Caches | both live (warm) or neither (cold) | registry + sccache on S3 |
-| Reports | per-target spans, CPU/cache/registry traffic | phase wall clock, cache errors |
-| Harness | `.builders/perfrun.sh` | `.builders/nightly.sh` |
-| Index | `perfsite.py` — selector over every run | `nightlysite.py` — one table of every run |
-| Older runs | dropdown, plus `<stamp>/` permalinks | table rows, plus `<stamp>/` permalinks |
-| Charted | yes — CPU, memory, per-target spans | warm wall clock per night, nothing sampled |
-| Live view | `make perf-serve` | — |
+| | Fleet runs | Nightly | VM runs |
+| --- | --- | --- | --- |
+| Where | `data/perf/<stamp>/` | `data/nightly/<stamp>/<arch>/` | `data/vm/<stamp>/` |
+| Who runs it | an operator, on demand | `schedule:`, nightly; Sunday's is the weekly | the weekly, after its publish |
+| Machines | three, in parallel | one per architecture, one after another | one hosted runner, a QEMU guest |
+| Caches | both live (warm) or neither (cold) | registry + sccache on S3 | none — it installs the published wheels |
+| Reports | per-target spans, CPU/cache/registry traffic | phase wall clock, cache errors | stages passed, startup, decode rate, cached prefill |
+| Harness | `.builders/perfrun.sh` | `.builders/nightly.sh` | `.builders/vm-test.sh` |
+| Index | `perfsite.py` — selector over every run | `nightlysite.py` — one table of every run | `vmsite.py` — drawn on [VM Runs](vm-runs.md) |
+| Older runs | dropdown, plus `<stamp>/` permalinks | table rows, plus `<stamp>/` permalinks | table rows, a selector, `<stamp>/` permalinks |
+| Charted | yes — CPU, memory, per-target spans | warm wall clock per night, nothing sampled | a bar per stage per run, nothing sampled |
+| Live view | `make perf-serve` | — | — |
 
 Monday to Saturday the nightly skips itself when `main` has not moved
 since the last successful scheduled run, so a gap in the table is
 usually a quiet week rather than a failure. Sunday's run does not
 skip: it builds every architecture whether or not `main` moved, and
-publishes the [wheels](wheels.md) when all of them build.
+publishes the [wheels](wheels.md) when all of them build. The VM
+lane [follows that publish](vm-runs.md#schedule) and has no schedule
+of its own, so a Sunday with no publish is a Sunday with no VM run.

@@ -67,7 +67,7 @@ default — `PERF_BIND=` narrows it, `make perf-serve-stop` ends it.
 
 [perf]: https://sbates130272.github.io/rocm-bake/data/perf/
 [nightly]: https://sbates130272.github.io/rocm-bake/data/nightly/
-[vm]: https://sbates130272.github.io/rocm-bake/data/vm/
+[vm]: https://sbates130272.github.io/rocm-bake/vm-runs/
 [reports]: https://sbates130272.github.io/rocm-bake/reports/
 
 ## Versions
