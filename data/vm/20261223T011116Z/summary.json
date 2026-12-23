@@ -1,0 +1,225 @@
+{
+  "schema": 1,
+  "arch": "gfx1250",
+  "rocm_torch": "10.2.0.20261222+gfx1250.dfd2a97d",
+  "index": "https://sbates130272.github.io/rocm-bake/data/wheels/rocm10.2/gfx1250/",
+  "model": "nickypro/tinyllama-15M",
+  "guest": {
+    "gpu": "AMD Radeon Graphics",
+    "vram_mb": 4096,
+    "kernel": "7.2.6-070206-generic",
+    "vcpus": 4,
+    "mem_mb": 7935
+  },
+  "versions": {
+    "torch": "2.16.0a0+git27e20e8.rocm10.2.0",
+    "torchvision": "0.29.2+rocm10.2.0",
+    "triton": "3.9.0+gitb7ddcf86.rocm10.2.0",
+    "amd-aiter": "0.1.33+rocm10.2.0",
+    "nixl": "1.6.0+rocm10.2.0",
+    "lmcache": "0.5.9+rocm10.2.0",
+    "vllm": "0.35.0+rocm102"
+  },
+  "qemu_tool": "4.0.0",
+  "run": {
+    "url": "https://github.com/sbates130272/rocm-bake/actions/runs/51210891332",
+    "sha": "7966cc5aa401017265793464d0cacf8ef24d29ae"
+  },
+  "stages": [
+    {
+      "name": "install",
+      "result": "pass",
+      "metrics": {
+        "seconds": 110.7
+      },
+      "checks": [
+        {
+          "result": "pass",
+          "name": "emulated GPU",
+          "detail": "loaded here with vramlimit=4096, 4096 MB of VRAM"
+        },
+        {
+          "result": "pass",
+          "name": "ROCm runtime",
+          "detail": "amdrocm-core10.2-gfx1250"
+        },
+        {
+          "result": "pass",
+          "name": "pip install rocm-torch[device-gfx1250]",
+          "detail": "193 packages in 25.0s"
+        },
+        {
+          "result": "pass",
+          "name": "platform shim",
+          "detail": "rocm-bake-vm-platform"
+        },
+        {
+          "result": "pass",
+          "name": "torch computes on the card",
+          "detail": "{\"gpu\": \"AMD Radeon Graphics\", \"vram_mb\": 4096}"
+        }
+      ]
+    },
+    {
+      "name": "vllm",
+      "result": "pass",
+      "metrics": {
+        "startup_s": 230.6,
+        "serve_attempts": 1,
+        "decode_tps": 0.12,
+        "seconds": 367.1,
+        "translator_warnings": 7112
+      },
+      "checks": [
+        {
+          "result": "pass",
+          "name": "/health",
+          "detail": "after 230.6s"
+        },
+        {
+          "result": "pass",
+          "name": "completion",
+          "detail": "16 tokens in 133.4s"
+        }
+      ]
+    },
+    {
+      "name": "lmcache",
+      "result": "pass",
+      "metrics": {
+        "startup_s": 190.8,
+        "computed_s": 23.4,
+        "cached_s": 8.8,
+        "translator_warnings": 7112,
+        "seconds": 230.3
+      },
+      "checks": [
+        {
+          "result": "pass",
+          "name": "lmcache server",
+          "detail": "grpc :5555, chunk 64, L1 1GB, locked"
+        },
+        {
+          "result": "pass",
+          "name": "vLLM with the MP connector",
+          "detail": "/health after 190.8s, KV by file descriptor"
+        },
+        {
+          "result": "pass",
+          "name": "first prefill",
+          "detail": "23.4s (stores the prefix)"
+        },
+        {
+          "result": "pass",
+          "name": "/reset_prefix_cache",
+          "detail": "vLLM prefix hits 0.0 -> 0.0"
+        },
+        {
+          "result": "pass",
+          "name": "LMCache stored and served",
+          "detail": "1 store(s), 2 retrieve(s); prefill 23.4s -> 8.8s"
+        }
+      ]
+    },
+    {
+      "name": "nixl-nvme",
+      "result": "pass",
+      "metrics": {
+        "startup_s": 187.3,
+        "computed_s": 23.9,
+        "translator_warnings": 7112,
+        "cached_s": 9.0,
+        "seconds": 418.5
+      },
+      "checks": [
+        {
+          "result": "pass",
+          "name": "the guest's NVMe",
+          "detail": "/dev/nvme0n1, 1T, ext4 at /mnt/kv-nixl-nvme"
+        },
+        {
+          "result": "pass",
+          "name": "lmcache server",
+          "detail": "nixl_native over NIXL's POSIX plugin, L1 1GB, locked"
+        },
+        {
+          "result": "pass",
+          "name": "vLLM with the MP connector",
+          "detail": "/health after 187.3s, KV by file descriptor"
+        },
+        {
+          "result": "pass",
+          "name": "first prefill",
+          "detail": "23.9s (stores the prefix)"
+        },
+        {
+          "result": "pass",
+          "name": "blocks on the device",
+          "detail": "3 file(s), 1.3M, under /mnt/kv-nixl-nvme/nixl-native"
+        },
+        {
+          "result": "pass",
+          "name": "both restarted on the same store",
+          "detail": "/health after 185.9s"
+        },
+        {
+          "result": "pass",
+          "name": "served from L2 after the restart",
+          "detail": "3 chunk(s) from L2, 0 from L1; prefill 23.9s -> 9.0s"
+        }
+      ]
+    },
+    {
+      "name": "nixl-nvmeof",
+      "result": "pass",
+      "metrics": {
+        "startup_s": 186.3,
+        "computed_s": 24.7,
+        "translator_warnings": 7112,
+        "cached_s": 12.3,
+        "seconds": 410.2
+      },
+      "checks": [
+        {
+          "result": "pass",
+          "name": "an NVMe-oF namespace over RDMA",
+          "detail": "/dev/nvme1n1, 1G, ext4 at /mnt/kv-nixl-nvmeof"
+        },
+        {
+          "result": "pass",
+          "name": "lmcache server",
+          "detail": "nixl_native over NIXL's POSIX plugin, L1 1GB, locked"
+        },
+        {
+          "result": "pass",
+          "name": "vLLM with the MP connector",
+          "detail": "/health after 186.3s, KV by file descriptor"
+        },
+        {
+          "result": "pass",
+          "name": "first prefill",
+          "detail": "24.7s (stores the prefix)"
+        },
+        {
+          "result": "pass",
+          "name": "blocks on the device",
+          "detail": "3 file(s), 1.3M, under /mnt/kv-nixl-nvmeof/nixl-native"
+        },
+        {
+          "result": "pass",
+          "name": "both restarted on the same store",
+          "detail": "/health after 175.6s"
+        },
+        {
+          "result": "pass",
+          "name": "served from L2 after the restart",
+          "detail": "3 chunk(s) from L2, 0 from L1; prefill 24.7s -> 12.3s"
+        }
+      ]
+    }
+  ],
+  "runner": {
+    "cpu": "Intel(R) Xeon(R) 6975P-C",
+    "cpus": 4
+  }
+}

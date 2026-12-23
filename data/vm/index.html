@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VM runs — rocm-bake</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%3E%3Crect%20x='2'%20y='9'%20width='3'%20height='5'%20rx='1'%20fill='%232a78d6'/%3E%3Crect%20x='6.5'%20y='5'%20width='3'%20height='9'%20rx='1'%20fill='%23eb6834'/%3E%3Crect%20x='11'%20y='2'%20width='3'%20height='12'%20rx='1'%20fill='%231baf7a'/%3E%3C/svg%3E">
+<style>
+:root { color-scheme: light dark; }
+body { font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, sans-serif;
+       max-width: 62rem; margin: 3rem auto; padding: 0 1.25rem; }
+h1 { font-size: 1.5rem; margin-bottom: .25rem; }
+h2 { font-size: 1.1rem; margin-top: 2.2rem; }
+.sub { opacity: .7; margin-top: 0; }
+.note { border-left: 3px solid #2a78d6; padding: .6rem 0 .6rem .9rem;
+        margin: 1.5rem 0; opacity: .85; font-size: .93rem; }
+table { border-collapse: collapse; width: 100%; margin-top: 1rem;
+        font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: .45rem .7rem; vertical-align: top;
+         border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+th { font-weight: 600; opacity: .7; font-size: .85rem;
+     text-transform: uppercase; letter-spacing: .03em; }
+code { font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+       padding: .1rem .3rem; border-radius: 3px;
+       background: color-mix(in srgb, currentColor 8%, transparent); }
+a { color: #2a78d6; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.fail { color: #eb6834; font-weight: 600; }
+.skip { opacity: .45; }
+.num { opacity: .7; font-size: .88rem; }
+</style>
+</head><body>
+<h1>VM runs</h1>
+<p class="sub">The published wheels, installed with pip into a
+QEMU guest and serving a model on an emulated GPU, on a GitHub-hosted
+runner. One run a week, started when the wheels are published.</p>
+<div class="note">The GPU here is <strong>emulated</strong>: rocjitsu executes the card's instructions on the runner's CPU. Every time on this page is the emulator's on four shared cores and is not a measurement of any card, or comparable with the <a href="../perf/">fleet runs</a> or the <a href="../nightly/">nightly builds</a>, which time builds. Read a column down, not across: what it shows is a stage that stopped passing or a time that moved between two builds. And compare like with like: a run lands on whichever hosted runner GitHub assigns, and the same wheels have taken about twice as long on a Xeon as on an EPYC. Each run names its runner.</div>
+
+<table>
+<thead><tr><th>Run</th><th>Build</th><th>Runner</th><th>Install</th><th>vLLM alone</th><th>LMCache MP, L1</th><th>NIXL L2, NVMe</th><th>NIXL L2, NVMe-oF</th></tr></thead>
+<tbody>
+<tr><td><a href="20261223T011116Z/">20261223T011116Z</a></td><td><code>10.2.0.20261222+gfx1250.dfd2a97d</code></td><td>Xeon 6975P-C</td><td class="">pass · 110.7s</td><td class="">pass · up 230.6s, 0.12 tok/s</td><td class="">pass · up 190.8s, 23.4s → 8.80s</td><td class="">pass · up 187.3s, 23.9s → 9.00s</td><td class="">pass · up 186.3s, 24.7s → 12.3s</td></tr>
+</tbody></table>
+<p class="sub">Each stage cell: result, seconds until <code>/health</code>
+answered, decode rate, and for the cache stages the same prompt
+computed → served from the cache.</p>
+</body></html>
