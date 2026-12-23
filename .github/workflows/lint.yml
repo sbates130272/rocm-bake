@@ -166,6 +166,14 @@ jobs:
       - name: compile job derivation
         run: python3 -I .builders/tests/test_max_jobs.py
 
+      # The VM lane's page is a series whose every number depends on
+      # the runner GitHub assigned, and the two seen so far differ by a
+      # factor of two. That the page names the runner, and still builds
+      # from a summary written before it was kept, is checked here on
+      # synthetic summaries: the lane itself takes half an hour.
+      - name: vm page
+        run: python3 -I .builders/tests/test_vmsite.py
+
   versions:
     name: Version tables
     runs-on: ubuntu-latest

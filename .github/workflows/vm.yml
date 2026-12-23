@@ -21,12 +21,19 @@ on:
   # to a Dockerfile cannot change what this installs until the wheels
   # are next published.
   #
-  # No schedule and no push to main yet. All five stages have passed
-  # on a hosted runner twice (runs 50134881230 and 50151753451,
-  # 2026-12-17), and twice is not a record: a nightly that goes red
-  # for the lane's own reasons teaches people to ignore it. When it
-  # gets a schedule, after the weekly publish, so that it tests new
-  # wheels.
+  # No cron. The weekly starts this, from the last job of nightly.yml,
+  # once the wheels are published: a dispatch with publish=true. That
+  # is the only moment the question this lane answers changes, and a
+  # cron of its own would have to guess it. GitHub started the four
+  # weeklies of 2026-11-29 to 12-20 between six and fourteen hours
+  # after their slot, so a guess is before the publish some weeks or a
+  # day behind it every week.
+  #
+  # A dispatch and not a reusable-workflow call, so the run is this
+  # workflow's own. The badge in the README then reads this lane and
+  # nothing else, and a red lane does not turn the weekly red: `Has
+  # main moved?` in nightly.yml treats a failed nightly as one that
+  # never built.
   pull_request:
     paths:
       - ".builders/vm-test.sh"
@@ -44,6 +51,11 @@ on:
         description: 'Stages to run, space separated: install vllm lmcache nixl-nvme nixl-nvmeof'
         required: false
         default: 'install vllm lmcache nixl-nvme nixl-nvmeof'
+      publish:
+        description: 'Add this run to the public page (gh-pages data/vm). The weekly sets it.'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -62,17 +74,55 @@ jobs:
     # of those, and not room for every bound in vm-test.sh at once: a
     # run in which every engine is stuck is ended here.
     timeout-minutes: 150
+    outputs:
+      summary: ${{ steps.summary.outputs.written }}
     steps:
       - uses: actions/checkout@v4
 
       # What the guest is carved out of. The fleet asks for four vCPUs,
       # the NIC driver's floor, and 8 GiB.
+      #
+      # The model is kept, because it decides every time this lane
+      # produces: the same five stages took 27 minutes on an EPYC and
+      # 50 on a Xeon. A series of runs that does not say which it drew
+      # reads a slow runner as a slow wheel.
       - name: Runner
+        id: runner
         run: |
-          grep -m1 'model name' /proc/cpuinfo
+          cpu=$(sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo | head -n 1)
+          echo "${cpu}"
           echo "$(nproc) cpus, $(free -g | awk '/^Mem:/ {print $2}') GiB"
           ls -l /dev/kvm
           df -h / | tail -1
+          {
+            echo "cpu=${cpu}"
+            echo "cpus=$(nproc)"
+          } >> "${GITHUB_OUTPUT}"
+
+      # Only when a publish has just happened. New wheels reach the
+      # public index as a commit on gh-pages, and GitHub Pages serves
+      # that commit a minute or two later. A guest that installs inside
+      # the gap gets last week's wheels and says nothing, because pip
+      # is asked for whatever the index has. So wait until what is
+      # served is what the branch holds.
+      #
+      # A warning and not a failure when it never is: the run's page
+      # names the build it installed, so a stale one is visible there.
+      - name: Wait for the published index
+        if: inputs.publish
+        run: |
+          url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data/wheels/index.json"
+          git fetch --quiet --depth=1 origin gh-pages
+          want=$(git show FETCH_HEAD:data/wheels/index.json | sha256sum | cut -d' ' -f1)
+          for i in $(seq 1 60); do
+            got=$(curl -fsSL --max-time 20 "${url}?t=$(date +%s)" | sha256sum | cut -d' ' -f1)
+            if [ "${got}" = "${want}" ]; then
+              echo "::notice::the published index is live, after $(( (i - 1) * 15 ))s"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::warning title=Index not confirmed::${url} still differs from gh-pages after 15 minutes. This run may have installed the previous build; its page names the one it tested."
 
       # One directory, so the action's copy has one unambiguous
       # destination and the script starts beside what it installs.
@@ -148,12 +198,33 @@ jobs:
       # that is a write to the public site, and it waits for a run
       # worth publishing.
       - name: Summary
+        id: summary
         if: always() && steps.test.outputs.fetch-dir != ''
         env:
           FETCH: ${{ steps.test.outputs.fetch-dir }}
+          RUNNER_CPU: ${{ steps.runner.outputs.cpu }}
+          RUNNER_CPUS: ${{ steps.runner.outputs.cpus }}
         run: |
           s=$(find "${FETCH}" -name summary.json | head -n 1)
           test -n "${s}" || { echo "::error::the guest left no summary.json"; exit 1; }
+          # The guest cannot see what it ran on, so the runner is added
+          # here, to a copy: the fetched file is the guest's own record
+          # and stays as the guest wrote it.
+          mkdir -p dist/vm-summary
+          python3 -I - "${s}" dist/vm-summary/summary.json <<'EOF'
+          import json, os, sys
+
+          s = json.load(open(sys.argv[1]))
+          s["runner"] = {
+              "cpu": os.environ.get("RUNNER_CPU") or None,
+              "cpus": int(os.environ.get("RUNNER_CPUS") or 0) or None,
+          }
+          with open(sys.argv[2], "w") as f:
+              json.dump(s, f, indent=2)
+              f.write("\n")
+          EOF
+          s=dist/vm-summary/summary.json
+          echo "written=true" >> "${GITHUB_OUTPUT}"
           python3 -I - "${s}" >> "${GITHUB_STEP_SUMMARY}" <<'EOF'
           import json, sys
 
@@ -201,6 +272,16 @@ jobs:
           path: site/
           retention-days: 14
 
+      # One file, for the publish job below: the summary with the
+      # runner in it. vm-results is the guest's whole output directory
+      # and that job has no use for the logs.
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.summary.outputs.written == 'true'
+        with:
+          name: vm-summary
+          path: dist/vm-summary/summary.json
+          retention-days: 14
+
       # The diagnostics redact by name and this job is given no secret
       # to leak: no `secrets.` reference, and a read-only token.
       - uses: actions/upload-artifact@v4
@@ -210,3 +291,69 @@ jobs:
           path: ${{ steps.down.outputs.logs-dir }}
           if-no-files-found: ignore
           retention-days: 14
+
+  # The run, added to the lane's page on gh-pages: data/vm/<stamp>/ and
+  # the index over every run, rebuilt by vmsite.py.
+  #
+  # A job of its own because it is the only thing here that writes
+  # anywhere. The job above runs a third-party action and a guest, and
+  # keeps its read-only token.
+  #
+  # A failed run is published as well as a passing one. A stage that
+  # stopped passing is what the page is for, and a series with the
+  # failures left out reads as a lane that never fails. What is not
+  # published is a run that left no summary at all: the guest never
+  # got far enough to say anything, and the run itself is the record.
+  #
+  # From the default branch only. A dispatch from a feature branch
+  # with publish=true would put that branch's results on the public
+  # page under the same heading as main's.
+  publish:
+    name: Publish the run
+    needs: vm
+    if: >-
+      always()
+      && inputs.publish
+      && needs.vm.outputs.summary == 'true'
+      && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: vm-summary
+          path: /tmp/vm-summary
+
+      # From a fresh copy of the branch on every attempt, not a rebase.
+      # docs.yml replaces gh-pages with an orphan commit on each deploy,
+      # so after a lost race there may be no common history to rebase
+      # onto; the index is regenerated from what is there either way.
+      - name: Add the run to gh-pages
+        run: |
+          set -euo pipefail
+          test -s /tmp/vm-summary/summary.json
+          stamp=$(date -u +%Y%m%dT%H%M%SZ)
+          for attempt in 1 2 3; do
+            git fetch --quiet --depth=1 origin "+gh-pages:refs/remotes/origin/gh-pages"
+            git worktree add --quiet --detach /tmp/ghp origin/gh-pages
+            mkdir -p "/tmp/ghp/data/vm/${stamp}"
+            cp /tmp/vm-summary/summary.json "/tmp/ghp/data/vm/${stamp}/"
+            python3 -I .builders/vmsite.py /tmp/ghp/data/vm
+            git -C /tmp/ghp add data/vm
+            git -C /tmp/ghp \
+                -c user.name='github-actions[bot]' \
+                -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+                commit --quiet -m "data: add vm run ${stamp}"
+            if git -C /tmp/ghp push --quiet origin HEAD:gh-pages; then
+              echo "::notice::published data/vm/${stamp}/"
+              exit 0
+            fi
+            echo "the push lost a race (attempt ${attempt}); starting again from the branch as it is now"
+            git worktree remove --force /tmp/ghp
+            sleep $((attempt * 20))
+          done
+          echo "::error::gh-pages moved under three attempts in a row; the run is not on the page. Its summary is in the vm-summary artifact."
+          exit 1

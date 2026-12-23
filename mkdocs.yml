@@ -92,6 +92,7 @@ nav:
       - Wheel Indexes ↗: https://sbates130272.github.io/rocm-bake/data/wheels/
       - Fleet Runs (SNOC) ↗: https://sbates130272.github.io/rocm-bake/data/perf/
       - Nightly Builds (AWS) ↗: https://sbates130272.github.io/rocm-bake/data/nightly/
+      - VM Runs (emulated GPU) ↗: https://sbates130272.github.io/rocm-bake/data/vm/
   - Performance:
       - performance/index.md
       - Methodology: performance/methodology.md

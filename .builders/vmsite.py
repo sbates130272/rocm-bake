@@ -18,6 +18,12 @@ the page says which builds of each a run used.
 HTML as well as markdown, as in nightlysite.py: gh-pages carries a
 .nojekyll, so a directory with no index.html is a 404.
 
+The workflow publishes a run when it is started with publish=true,
+which the weekly does once the wheels are out; see vm.yml. Each run
+also says which runner it drew, because that decides every time on
+the page: the same wheels took about twice as long on a hosted Xeon
+as on a hosted EPYC (runs 50134881230 and 50151753451, 2026-12-17).
+
 Reads:
 
     data/vm/<stamp>/summary.json
@@ -61,6 +67,7 @@ STAGE_TITLES = {
 # (metric key, chart title, unit, file). Each is drawn only once two
 # runs carry it: one bar is not a series.
 CHARTS = [
+    ("seconds", "Stage wall clock", "s", "stage.svg"),
     ("startup_s", "Time to /health", "s", "startup.svg"),
     ("decode_tps", "Decode rate", "tok/s", "decode.svg"),
     ("cached_s", "Repeated prompt, served from the cache", "s", "cached.svg"),
@@ -106,7 +113,11 @@ NOTE = ("The GPU here is <strong>emulated</strong>: rocjitsu executes "
         '<a href="../perf/">fleet runs</a> or the '
         '<a href="../nightly/">nightly builds</a>, which time builds. '
         "Read a column down, not across: what it shows is a stage that "
-        "stopped passing or a time that moved between two builds.")
+        "stopped passing or a time that moved between two builds. "
+        "And compare like with like: a run lands on whichever hosted "
+        "runner GitHub assigns, and the same wheels have taken about "
+        "twice as long on a Xeon as on an EPYC. Each run names its "
+        "runner.")
 
 
 def load_run(d):
@@ -126,6 +137,27 @@ def stage(run, name):
         if st.get("name") == name:
             return st
     return None
+
+
+def runner_of(run, short=True):
+    """The CPU a run drew, or None for a run published before it was kept.
+
+    Short form for a column and an axis: "AMD EPYC 9V45 96-Core
+    Processor" and "Intel(R) Xeon(R) Platinum 8573C" are told apart by
+    two words each, and the rest is the same on every row.
+    """
+    cpu = (run.get("runner") or {}).get("cpu")
+    if not cpu:
+        return None
+    if not short:
+        return cpu
+    drop = {"amd", "intel", "processor", "cpu", "platinum", "gold",
+            "silver", "bronze"}
+    words = [w for w in cpu.replace("(R)", " ").replace("(TM)", " ").split()
+             if w.lower() not in drop and not w.lower().endswith("-core")]
+    if "@" in words:
+        words = words[:words.index("@")]
+    return " ".join(words[:2]) or cpu
 
 
 def num(value, unit=""):
@@ -185,7 +217,11 @@ def write_chart(root, runs, key, title, unit, name):
     series = [x for x in series if x[0] in stamps]
     stages = [s for s in STAGES if any(a == s for _, a, _ in series)]
 
-    w, h, pad_l, pad_b, pad_t = 860, 260, 54, 46, 28
+    runners = {r["stamp"]: runner_of(r) for r in runs}
+    named = any(runners.get(s) for s in stamps)
+    # Room under the dates for the runner, when any run names one.
+    w, h, pad_l, pad_b, pad_t = 860, 272 if named else 260, 54, \
+        58 if named else 46, 28
     plot_w, plot_h = w - pad_l - 16, h - pad_t - pad_b
     top = max(v for _, _, v in series)
     # A round axis top, so the gridline labels are not 7.13.
@@ -236,6 +272,10 @@ def write_chart(root, runs, key, title, unit, name):
             out.append(f'<text class="i2 l" x="{x0 + slot / 2:.1f}" '
                        f'y="{h - pad_b + 16}" text-anchor="middle">'
                        f"{html.escape(stamp[:8])}</text>")
+            if named:
+                out.append(f'<text class="i2 l" x="{x0 + slot / 2:.1f}" '
+                           f'y="{h - pad_b + 28}" text-anchor="middle">'
+                           f"{html.escape(runners.get(stamp) or '?')}</text>")
     for ai, sname in enumerate(stages):
         x = pad_l + ai * 150
         out.append(f'<rect x="{x}" y="{h - 16}" width="9" height="9" rx="2" '
@@ -283,19 +323,20 @@ def write_index(root, runs):
             cells += f'<td class="{cls}">{html.escape(text)}</td>'
         rows.append(
             f'<tr><td><a href="{stamp}/">{stamp}</a></td>'
-            f"<td><code>{html.escape(build_of(r))}</code></td>{cells}</tr>")
+            f"<td><code>{html.escape(build_of(r))}</code></td>"
+            f"<td>{html.escape(runner_of(r) or '—')}</td>{cells}</tr>")
     body = "\n".join(rows) or (
-        f'<tr><td colspan="{len(STAGES) + 3}" class="skip">'
+        f'<tr><td colspan="{len(STAGES) + 4}" class="skip">'
         "No runs published yet.</td></tr>")
 
     (root / "index.html").write_text(page("VM runs", f"""<h1>VM runs</h1>
 <p class="sub">The published wheels, installed with pip into a
 QEMU guest and serving a model on an emulated GPU, on a GitHub-hosted
-runner.</p>
+runner. One run a week, started when the wheels are published.</p>
 <div class="note">{NOTE}</div>
 {chart_html}
 <table>
-<thead><tr><th>Run</th><th>Build</th>{head}</tr></thead>
+<thead><tr><th>Run</th><th>Build</th><th>Runner</th>{head}</tr></thead>
 <tbody>
 {body}
 </tbody></table>
@@ -309,13 +350,13 @@ computed → served from the cache.</p>"""))
           "> The GPU is emulated. These times are the emulator's on a "
           "four-core runner, not a card's, and are comparable only with "
           "each other.", "",
-          "| run | build | " + " | ".join(
+          "| run | build | runner | " + " | ".join(
               STAGE_TITLES[s] for s in ["install"] + STAGES) + " |",
-          "| --- | --- |" + " --- |" * (len(STAGES) + 1)]
+          "| --- | --- | --- |" + " --- |" * (len(STAGES) + 1)]
     for r in runs:
         cells = " | ".join(cell(stage(r, s))[0] for s in ["install"] + STAGES)
         md.append(f"| [{r['stamp']}]({r['stamp']}/) | `{build_of(r)}` | "
-                  f"{cells} |")
+                  f"{runner_of(r) or '—'} | {cells} |")
     (root / "index.md").write_text("\n".join(md) + "\n")
 
 
@@ -338,6 +379,11 @@ def write_run(root, r):
         ) if x)),
         ("Packages", ", ".join(f"{k} {v}" for k, v in sorted(versions.items()))),
         ("qemu-tool", r.get("qemu_tool")),
+        ("Runner", ", ".join(str(x) for x in (
+            runner_of(r, short=False),
+            f"{(r.get('runner') or {}).get('cpus')} CPUs"
+            if (r.get("runner") or {}).get("cpus") else None,
+        ) if x)),
         ("Commit", run.get("sha")),
     ]
     rows = "\n".join(f"<tr><th>{e(k)}</th><td>{e(str(v))}</td></tr>"

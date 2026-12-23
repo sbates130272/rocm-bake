@@ -289,6 +289,22 @@ avoid `snoc-gaming`.
   the schedule and the comparison together, or the weekly silently
   becomes a nightly: one architecture, nothing published.
 
+- **The VM lane has no cron; the weekly starts it.** The last job of
+  `nightly.yml` dispatches `vm.yml` with `publish=true` once every
+  publish leg has succeeded, and waits for nothing. A weekly that does
+  not publish, because a leg failed or it was dispatched with push
+  off, starts no VM run, and the lane's page and badge do not move
+  that week. The badge reads `vm.yml` runs on `main` only: a
+  pull-request run of the lane does not change it, and a hand dispatch
+  on `main` does. `publish=true` is honoured on the default branch and
+  ignored anywhere else.
+- **A VM run's times belong to the runner it drew.** The same wheels
+  took 27 minutes on a hosted EPYC 9V45 and 50 on a Xeon 8573C
+  (2026-12-17). `data/vm/` names the runner in every row and under
+  every bar group; read a run that doubled against that before reading
+  it as a regression. Summaries published before the runner was kept
+  show a dash.
+
 - **A CodeBuild runner is requested once, by a webhook, and the
   account takes one queued build.** GitHub sends
   `workflow_job.queued` once per job; CodeBuild answers it by starting
