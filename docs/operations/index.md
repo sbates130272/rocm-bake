@@ -101,7 +101,8 @@ weekly for the first, daily for the second.
 **`VM — gfx1250 wheels on an emulated GPU`** runs the `gfx1250` wheels
 in a QEMU guest, the one architecture with no card anywhere. It has no
 cron: the weekly starts it once the wheels are published, and that run
-is added to [VM Runs](../vm-runs.md). It also runs on pull requests
+is added to [VM Runs](../vm-runs.md), which has
+[its schedule](../vm-runs.md#schedule). It also runs on pull requests
 that touch the lane, and those are not published.
 
 **`Docs`** builds this site and deploys it to `gh-pages`, preserving the

@@ -77,22 +77,37 @@ What the run installed and ran on, then every check of every stage.
 The newest run unless another is chosen above or named in the URL,
 `?run=<stamp>`.
 
-## How A Run Gets Here
+## Schedule
 
-The lane has no schedule of its own. The last job of the weekly
-dispatches it once every architecture's wheels are published, so it
-tests what was just put out and never the week before's. A weekly
-that does not publish starts no run, and this page does not move that
-week.
+| Started by | When | Added to this page |
+| --- | --- | --- |
+| the weekly build | Sunday, once every architecture's wheels are published | yes |
+| a pull request that touches the lane | when it is opened or pushed to | no |
+| `gh workflow run vm.yml -f publish=true` | by hand | from `main` only |
 
-By hand, from `main`:
+**The lane has no cron of its own.** The last job of the weekly
+dispatches it, so it tests what was just put out and never the week
+before's. A cron could only guess when that is.
+
+**Sunday, and not at a fixed hour.** The weekly is due at 02:17 UTC.
+GitHub starts a scheduled workflow late, six to fourteen hours on the
+four Sundays to 2026-12-20, and the weekly then builds every
+architecture before it publishes, about two hours when nothing
+compiles from cold. The run itself is half an hour to an hour,
+depending on the runner.
+
+**A weekly that does not publish starts no run.** A failed leg, or a
+weekly dispatched with push off, leaves this page where it was.
+Nothing retries. By hand, from `main`:
 
 ```bash
 gh workflow run vm.yml -f publish=true
 ```
 
-`publish=true` is honoured on the default branch only. The lane also
-runs on pull requests that touch it, and those runs are not published.
+`publish=true` is honoured on the default branch and ignored anywhere
+else. Starting a run cancels one already going on the same branch.
+
+## Where The Data Is
 
 The run's `summary.json` is committed to `gh-pages` under
 `data/vm/<stamp>/`, and `.builders/vmsite.py` rewrites
@@ -102,5 +117,5 @@ dash for it.
 
 The same runs as plain pages, with a permalink for each, are at
 [data/vm/](https://sbates130272.github.io/rocm-bake/data/vm/).
-[How the lanes compare](reports.md), and
+[How the lanes compare](reports.md#what-each-publishes), and
 [what the workflow does](operations/index.md).

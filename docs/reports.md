@@ -145,21 +145,23 @@ narrowed to. A published run is frozen and stops polling.
 
 ## What Each Publishes
 
-| | Fleet runs | Nightly |
-| --- | --- | --- |
-| Where | `data/perf/<stamp>/` | `data/nightly/<stamp>/<arch>/` |
-| Who runs it | an operator, on demand | `schedule:`, nightly; Sunday's is the weekly |
-| Machines | three, in parallel | one per architecture, one after another |
-| Caches | both live (warm) or neither (cold) | registry + sccache on S3 |
-| Reports | per-target spans, CPU/cache/registry traffic | phase wall clock, cache errors |
-| Harness | `.builders/perfrun.sh` | `.builders/nightly.sh` |
-| Index | `perfsite.py` — selector over every run | `nightlysite.py` — one table of every run |
-| Older runs | dropdown, plus `<stamp>/` permalinks | table rows, plus `<stamp>/` permalinks |
-| Charted | yes — CPU, memory, per-target spans | warm wall clock per night, nothing sampled |
-| Live view | `make perf-serve` | — |
+| | Fleet runs | Nightly | VM runs |
+| --- | --- | --- | --- |
+| Where | `data/perf/<stamp>/` | `data/nightly/<stamp>/<arch>/` | `data/vm/<stamp>/` |
+| Who runs it | an operator, on demand | `schedule:`, nightly; Sunday's is the weekly | the weekly, after its publish |
+| Machines | three, in parallel | one per architecture, one after another | one hosted runner, a QEMU guest |
+| Caches | both live (warm) or neither (cold) | registry + sccache on S3 | none — it installs the published wheels |
+| Reports | per-target spans, CPU/cache/registry traffic | phase wall clock, cache errors | stages passed, startup, decode rate, cached prefill |
+| Harness | `.builders/perfrun.sh` | `.builders/nightly.sh` | `.builders/vm-test.sh` |
+| Index | `perfsite.py` — selector over every run | `nightlysite.py` — one table of every run | `vmsite.py` — drawn on [VM Runs](vm-runs.md) |
+| Older runs | dropdown, plus `<stamp>/` permalinks | table rows, plus `<stamp>/` permalinks | table rows, a selector, `<stamp>/` permalinks |
+| Charted | yes — CPU, memory, per-target spans | warm wall clock per night, nothing sampled | a bar per stage per run, nothing sampled |
+| Live view | `make perf-serve` | — | — |
 
 Monday to Saturday the nightly skips itself when `main` has not moved
 since the last successful scheduled run, so a gap in the table is
 usually a quiet week rather than a failure. Sunday's run does not
 skip: it builds every architecture whether or not `main` moved, and
-publishes the [wheels](wheels.md) when all of them build.
+publishes the [wheels](wheels.md) when all of them build. The VM
+lane [follows that publish](vm-runs.md#schedule) and has no schedule
+of its own, so a Sunday with no publish is a Sunday with no VM run.
