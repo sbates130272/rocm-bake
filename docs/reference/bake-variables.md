@@ -18,16 +18,16 @@ is authoritative if this page has aged.
 | `PYTHON_VERSION` | `3.14` |
 | `TRITON_VERSION` | `3.9.0` |
 | `TRITON_REF` | `b7ddcf86c095de79527ba3098503e73158bb94bd` |
-| `AITER_REF` | `v0.1.33` |
+| `AITER_REF` | `v0.1.34` |
 | `TORCHVISION_REF` | `v0.29.2` |
-| `ATOM_REF` | `v0.1.12` |
+| `ATOM_REF` | `v0.1.13` |
 | `NIXL_REF` | `v1.6.0` |
 | `UCX_REF` | `v1.23.0` |
-| `VLLM_REF` | `v0.35.0` |
+| `VLLM_REF` | `v0.36.0` |
 | `LLM_EMU_REF` | `b71c6025b189784cbd4b926d15afa8257738ea39` |
 | `CUPY_REF` | `v14.3.0` |
-| `MORI_REF` | `v1.2.5` |
-| `LMCACHE_REF` | `v0.5.9` |
+| `MORI_REF` | `v1.2.6` |
+| `LMCACHE_REF` | `v0.6.0` |
 | `RUST_VERSION` | `1.95` |
 | `GIT_REF` | `""` - a specific PyTorch ref to build |
 

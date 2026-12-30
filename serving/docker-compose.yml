@@ -543,6 +543,31 @@ services:
       # property of the ROCm build, not of the GPU: real gfx1250 silicon
       # would hit it the same way with this image.
       TORCH_BLAS_PREFER_HIPBLASLT: ${TORCH_BLAS_PREFER_HIPBLASLT:-1}
+      # vLLM v0.36.0 creates seven RCCL communicators even at world size
+      # 1 (the default group plus one per parallel group), before it
+      # measures free memory, and RCCL 2.32.3 gives each one a 512 MiB
+      # proxy buffer for point-to-point traffic: p2pnChannels (128) x
+      # NCCL_SHARED_STEPS x chunk, allocated at init in
+      # sharedNetBuffersInit. That was the "about 4 GB missing" from
+      # vLLM's view of free memory -- 3.66 GiB of a 15.92 GiB card.
+      #
+      # Capping the P2P channels removes it and leaves the collective
+      # buffers alone. Measured 2026-12-30 on snoc-think, gfx1201,
+      # Qwen2.5-3B, graphs on, GPU_UTIL 1.0:
+      #
+      #   setting                       free at startup  KV cache
+      #   none                          11.91 GiB         768 blocks, 1.69 GiB
+      #   NCCL_BUFFSIZE=65536           15.36 GiB        2336 blocks, 5.13 GiB
+      #   NCCL_MAX_P2P_NCHANNELS=1      15.36 GiB        2368 blocks, 5.20 GiB
+      #
+      # NCCL_BUFFSIZE also works but shrinks every collective buffer;
+      # NCCL_RUNTIME_CONNECT=1 with NCCL_CUMEM_ENABLE=1 only gets each
+      # communicator to 128 MiB. RCCL develop already clamps a 1-rank
+      # communicator to 8 ring channels (init.cc, "4 x MAXCHANNELS
+      # channels for single rank comms"); that does not reach this
+      # buffer, which follows p2pnChannels. Raise or unset this for
+      # pipeline parallelism, which sends point-to-point.
+      NCCL_MAX_P2P_NCHANNELS: ${NCCL_MAX_P2P_NCHANNELS:-1}
       # Which transfer protocol the connector speaks, and it must be one
       # the server was started with — the same TRANSFER_MODE as above,
       # so the two cannot be configured apart.
