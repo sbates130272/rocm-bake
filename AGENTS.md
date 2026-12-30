@@ -117,10 +117,12 @@ avoid `snoc-gaming`.
   asks for it by name.
 - **LMCache has one role as of v0.5.8.** `lmcache_controller` and
   `lmcache.inprocess` are gone; the image runs `lmcache server` and
-  nothing else. Since v0.5.9 its request transport defaults to gRPC
-  and ZMQ is deprecated; the compose files name `--transport grpc` and
-  a `grpc://` connector host, and the URL scheme is what picks the
-  client, so the two ends must match. On vLLM v0.34.0, and on the CPU
+  nothing else. Its request transport is gRPC only as of v0.6.0, which
+  removed ZMQ (v0.5.9 had made gRPC the default). `--transport` still
+  exists with `grpc` as its one choice, so the compose files' explicit
+  `--transport grpc` still parses; the connector now reads `tcp://` and
+  a bare `host:port` as gRPC too. `pyzmq` is still a dependency: the
+  NIXL and Mooncake handshakes use it. On vLLM v0.34.0, and on the CPU
   lane at any version, a hand-written `--kv-transfer-config` still
   needs `"lmcache.mp.use_vmm_api": false` or the configuration is
   rejected at startup; see Serving for the ROCm lane.

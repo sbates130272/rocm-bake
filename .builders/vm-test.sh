@@ -783,10 +783,8 @@ cache_up() {
     # L1 only unless the caller adds an --l2-adapter: the lmcache stage
     # is the serving stack's KV_TIER=cpu, and the nixl-* stages add one.
     #
-    # --transport grpc: the default from LMCache v0.5.9, which
-    #   deprecates zmq. The connector's host below is grpc:// to match;
-    #   the URL scheme is what picks the client, so the two ends have
-    #   to agree.
+    # --transport grpc: the only transport from LMCache v0.6.0, which
+    #   removed zmq. The connector's host below is grpc:// to match.
     # --l1-mlock: the L1 arena is the server's own memory, pinned for
     #   the GPU, so HSA_USERPTR_FOR_PAGED_MEM does not reach it and
     #   compaction can still migrate it -- which evicts the server's

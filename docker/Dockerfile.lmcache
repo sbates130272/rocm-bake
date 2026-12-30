@@ -489,8 +489,8 @@ EXPOSE 5555 8080
 #   docker run <img> lmcache server --host 0.0.0.0 --port 5555
 #   docker run <img> lmcache --help
 #
-# --transport defaults to grpc as of v0.5.9, and zmq is deprecated.
-# serving/docker-compose.yml names grpc anyway, so the server and the
+# --transport accepts only grpc as of v0.6.0, which removed zmq.
+# serving/docker-compose.yml names it anyway, so the server and the
 # grpc:// host its vLLM connector is given cannot drift apart on a pin
 # change.
 ENTRYPOINT []
