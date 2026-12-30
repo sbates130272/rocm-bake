@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300" role="img" aria-label="Cache bytes written (cumulative)">
+<style>
+  .surface{fill:#fcfcfb} .ink{fill:#0b0b0b}
+  .ink2{fill:#52514e} .grid{stroke:#e4e3df;stroke-width:1}
+  text{font-family:ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif}
+  .t{font-size:13px;font-weight:600} .l{font-size:11px}
+  .v{font-size:11px;font-weight:600}
+  @media (prefers-color-scheme: dark){
+    .surface{fill:#1a1a19} .ink{fill:#f0efec}
+    .ink2{fill:#c3c2b7} .grid{stroke:#2e2e2c}
+    .s-0{stroke:#3987e5} .d-0{fill:#3987e5}
+    .s-1{stroke:#d95926} .d-1{fill:#d95926}
+    .s-2{stroke:#199e70} .d-2{fill:#199e70}
+  }
+  .s-0,.s-1,.s-2{fill:none;stroke-width:2}
+  .d-0,.d-1,.d-2{stroke:none}
+  .s-0{stroke:#2a78d6} .d-0{fill:#2a78d6}
+  .s-1{stroke:#eb6834} .d-1{fill:#eb6834}
+  .s-2{stroke:#1baf7a} .d-2{fill:#1baf7a}
+</style>
+<rect width="900" height="300" class="surface"/>
+<text x="16" y="24" class="t ink">Cache bytes written (cumulative)</text>
+<line x1="54" y1="266.0" x2="788" y2="266.0" class="grid"/>
+<text x="46" y="270.0" text-anchor="end" class="l ink2">0.0</text>
+<line x1="54" y1="209.5" x2="788" y2="209.5" class="grid"/>
+<text x="46" y="213.5" text-anchor="end" class="l ink2">0.0</text>
+<line x1="54" y1="153.0" x2="788" y2="153.0" class="grid"/>
+<text x="46" y="157.0" text-anchor="end" class="l ink2">0.0</text>
+<line x1="54" y1="96.5" x2="788" y2="96.5" class="grid"/>
+<text x="46" y="100.5" text-anchor="end" class="l ink2">0.0</text>
+<line x1="54" y1="40.0" x2="788" y2="40.0" class="grid"/>
+<text x="46" y="44.0" text-anchor="end" class="l ink2">0.1</text>
+<text x="16" y="292" class="l ink2">GB written · elapsed 26m24s</text>
+<path d="M73.5,266.0 L81.3,266.0 L82.7,265.9 L82.7,265.9 L82.7,265.8 L82.7,265.8 L84.6,265.5 L297.3,265.5 L430.3,265.5 L435.4,265.5 L444.6,265.5 L455.3,265.5 L576.2,265.5 L576.2,265.5 L576.2,265.5 L641.1,265.5 L649.4,264.0 L651.3,263.5 L652.2,263.4 L653.6,262.2 L654.1,251.8 L654.1,250.3 L654.1,249.0 L655.5,247.5 L655.9,246.9 L655.9,246.4 L655.9,244.6 L655.9,243.9 L656.4,243.1 L656.9,240.5 L657.8,240.0 L658.3,239.6 L658.3,238.8 L658.7,237.9 L662.0,233.4 L662.4,232.0 L663.3,229.7 L664.7,227.2 L664.7,225.3 L666.1,224.0 L666.1,221.5 L666.6,220.7 L667.1,219.2 L667.1,216.8 L667.5,215.7 L667.5,213.2 L668.4,212.6 L670.3,211.4 L670.3,210.4 L671.2,208.7 L671.2,206.6 L671.7,205.4 L672.6,203.9 L672.6,201.2 L673.1,200.1 L673.1,199.7 L673.5,198.2 L678.2,194.9 L682.3,192.4 L686.1,188.1 L694.9,185.9 L694.9,183.7 L696.2,181.6 L700.0,178.9 L700.4,176.2 L700.9,174.0 L709.2,171.4 L712.9,168.8 L717.6,166.4 L718.0,164.2 L723.1,161.5 L723.1,159.3 L724.1,157.0 L726.8,154.1 L735.6,151.5 L739.3,148.7 L740.7,146.3 L741.2,143.8 L742.1,143.1 L742.6,142.4 L743.5,140.8 L744.9,133.9 L745.8,133.4 L747.2,131.0 L749.5,129.9 L750.5,127.1 L750.5,124.6 L750.9,121.4 L751.4,120.1 L751.9,119.0 L754.6,117.9 L755.1,116.8 L755.6,115.7 L756.5,114.5 L756.5,113.4 L756.5,112.5 L757.4,111.6 L757.4,110.3 L758.3,110.0 L758.8,109.1 L760.2,107.9 L760.2,106.6 L760.7,105.4 L761.1,104.3 L761.6,103.0 L763.0,102.0 L763.0,101.0 L763.4,99.8 L763.4,98.8 L763.9,98.2 L763.9,95.4 L764.8,94.8 L765.3,94.5 L765.3,93.9 L765.8,93.0 L765.8,92.0 L765.8,91.1 L767.1,90.2 L767.1,89.2 L767.1,86.2 L774.1,81.7 L785.7,81.2 L785.7,80.8 L786.6,80.8 L788.0,60.5" class="s-0" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="788.0" cy="60.5" r="4" class="d-0"/>
+<text x="798" y="64.5" class="v d-0">sccache</text>
+</svg>

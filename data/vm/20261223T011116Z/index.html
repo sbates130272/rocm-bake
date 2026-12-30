@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VM run 20261223T011116Z — rocm-bake</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%3E%3Crect%20x='2'%20y='9'%20width='3'%20height='5'%20rx='1'%20fill='%232a78d6'/%3E%3Crect%20x='6.5'%20y='5'%20width='3'%20height='9'%20rx='1'%20fill='%23eb6834'/%3E%3Crect%20x='11'%20y='2'%20width='3'%20height='12'%20rx='1'%20fill='%231baf7a'/%3E%3C/svg%3E">
+<style>
+:root { color-scheme: light dark; }
+body { font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, sans-serif;
+       max-width: 62rem; margin: 3rem auto; padding: 0 1.25rem; }
+h1 { font-size: 1.5rem; margin-bottom: .25rem; }
+h2 { font-size: 1.1rem; margin-top: 2.2rem; }
+.sub { opacity: .7; margin-top: 0; }
+.note { border-left: 3px solid #2a78d6; padding: .6rem 0 .6rem .9rem;
+        margin: 1.5rem 0; opacity: .85; font-size: .93rem; }
+table { border-collapse: collapse; width: 100%; margin-top: 1rem;
+        font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: .45rem .7rem; vertical-align: top;
+         border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+th { font-weight: 600; opacity: .7; font-size: .85rem;
+     text-transform: uppercase; letter-spacing: .03em; }
+code { font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+       padding: .1rem .3rem; border-radius: 3px;
+       background: color-mix(in srgb, currentColor 8%, transparent); }
+a { color: #2a78d6; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.fail { color: #eb6834; font-weight: 600; }
+.skip { opacity: .45; }
+.num { opacity: .7; font-size: .88rem; }
+</style>
+</head><body>
+<h1>VM run 20261223T011116Z</h1>
+<p class="sub"><a href="../">All VM runs</a> · <a href="https://github.com/sbates130272/rocm-bake/actions/runs/51210891332">workflow run</a></p>
+<div class="note">The GPU here is <strong>emulated</strong>: rocjitsu executes the card's instructions on the runner's CPU. Every time on this page is the emulator's on four shared cores and is not a measurement of any card, or comparable with the <a href="../perf/">fleet runs</a> or the <a href="../nightly/">nightly builds</a>, which time builds. Read a column down, not across: what it shows is a stage that stopped passing or a time that moved between two builds. And compare like with like: a run lands on whichever hosted runner GitHub assigns, and the same wheels have taken about twice as long on a Xeon as on an EPYC. Each run names its runner.</div>
+<table><tbody>
+<tr><th>Build</th><td>10.2.0.20261222+gfx1250.dfd2a97d</td></tr>
+<tr><th>Index</th><td>https://sbates130272.github.io/rocm-bake/data/wheels/rocm10.2/gfx1250/</td></tr>
+<tr><th>Model</th><td>nickypro/tinyllama-15M</td></tr>
+<tr><th>GPU</th><td>AMD Radeon Graphics</td></tr>
+<tr><th>VRAM</th><td>4096 MiB</td></tr>
+<tr><th>Guest</th><td>7.2.6-070206-generic, 4 vCPU, 7935 MiB</td></tr>
+<tr><th>Packages</th><td>amd-aiter 0.1.33+rocm10.2.0, lmcache 0.5.9+rocm10.2.0, nixl 1.6.0+rocm10.2.0, torch 2.16.0a0+git27e20e8.rocm10.2.0, torchvision 0.29.2+rocm10.2.0, triton 3.9.0+gitb7ddcf86.rocm10.2.0, vllm 0.35.0+rocm102</td></tr>
+<tr><th>qemu-tool</th><td>4.0.0</td></tr>
+<tr><th>Runner</th><td>Intel(R) Xeon(R) 6975P-C, 4 CPUs</td></tr>
+<tr><th>Commit</th><td>7966cc5aa401017265793464d0cacf8ef24d29ae</td></tr>
+</tbody></table>
+<h2>Install <span class="num ">pass · 110.7s</span></h2><p class="num">seconds 110.7</p><table><tbody>
+<tr><td class="">pass</td><td>emulated GPU</td><td class="num">loaded here with vramlimit=4096, 4096 MB of VRAM</td></tr>
+<tr><td class="">pass</td><td>ROCm runtime</td><td class="num">amdrocm-core10.2-gfx1250</td></tr>
+<tr><td class="">pass</td><td>pip install rocm-torch[device-gfx1250]</td><td class="num">193 packages in 25.0s</td></tr>
+<tr><td class="">pass</td><td>platform shim</td><td class="num">rocm-bake-vm-platform</td></tr>
+<tr><td class="">pass</td><td>torch computes on the card</td><td class="num">{&quot;gpu&quot;: &quot;AMD Radeon Graphics&quot;, &quot;vram_mb&quot;: 4096}</td></tr>
+</tbody></table>
+<h2>vLLM alone <span class="num ">pass · up 230.6s, 0.12 tok/s</span></h2><p class="num">decode_tps 0.12, seconds 367.1, serve_attempts 1, startup_s 230.6, translator_warnings 7112</p><table><tbody>
+<tr><td class="">pass</td><td>/health</td><td class="num">after 230.6s</td></tr>
+<tr><td class="">pass</td><td>completion</td><td class="num">16 tokens in 133.4s</td></tr>
+</tbody></table>
+<h2>LMCache MP, L1 <span class="num ">pass · up 190.8s, 23.4s → 8.80s</span></h2><p class="num">cached_s 8.80, computed_s 23.4, seconds 230.3, startup_s 190.8, translator_warnings 7112</p><table><tbody>
+<tr><td class="">pass</td><td>lmcache server</td><td class="num">grpc :5555, chunk 64, L1 1GB, locked</td></tr>
+<tr><td class="">pass</td><td>vLLM with the MP connector</td><td class="num">/health after 190.8s, KV by file descriptor</td></tr>
+<tr><td class="">pass</td><td>first prefill</td><td class="num">23.4s (stores the prefix)</td></tr>
+<tr><td class="">pass</td><td>/reset_prefix_cache</td><td class="num">vLLM prefix hits 0.0 -&gt; 0.0</td></tr>
+<tr><td class="">pass</td><td>LMCache stored and served</td><td class="num">1 store(s), 2 retrieve(s); prefill 23.4s -&gt; 8.8s</td></tr>
+</tbody></table>
+<h2>NIXL L2, NVMe <span class="num ">pass · up 187.3s, 23.9s → 9.00s</span></h2><p class="num">cached_s 9.00, computed_s 23.9, seconds 418.5, startup_s 187.3, translator_warnings 7112</p><table><tbody>
+<tr><td class="">pass</td><td>the guest&#x27;s NVMe</td><td class="num">/dev/nvme0n1, 1T, ext4 at /mnt/kv-nixl-nvme</td></tr>
+<tr><td class="">pass</td><td>lmcache server</td><td class="num">nixl_native over NIXL&#x27;s POSIX plugin, L1 1GB, locked</td></tr>
+<tr><td class="">pass</td><td>vLLM with the MP connector</td><td class="num">/health after 187.3s, KV by file descriptor</td></tr>
+<tr><td class="">pass</td><td>first prefill</td><td class="num">23.9s (stores the prefix)</td></tr>
+<tr><td class="">pass</td><td>blocks on the device</td><td class="num">3 file(s), 1.3M, under /mnt/kv-nixl-nvme/nixl-native</td></tr>
+<tr><td class="">pass</td><td>both restarted on the same store</td><td class="num">/health after 185.9s</td></tr>
+<tr><td class="">pass</td><td>served from L2 after the restart</td><td class="num">3 chunk(s) from L2, 0 from L1; prefill 23.9s -&gt; 9.0s</td></tr>
+</tbody></table>
+<h2>NIXL L2, NVMe-oF <span class="num ">pass · up 186.3s, 24.7s → 12.3s</span></h2><p class="num">cached_s 12.3, computed_s 24.7, seconds 410.2, startup_s 186.3, translator_warnings 7112</p><table><tbody>
+<tr><td class="">pass</td><td>an NVMe-oF namespace over RDMA</td><td class="num">/dev/nvme1n1, 1G, ext4 at /mnt/kv-nixl-nvmeof</td></tr>
+<tr><td class="">pass</td><td>lmcache server</td><td class="num">nixl_native over NIXL&#x27;s POSIX plugin, L1 1GB, locked</td></tr>
+<tr><td class="">pass</td><td>vLLM with the MP connector</td><td class="num">/health after 186.3s, KV by file descriptor</td></tr>
+<tr><td class="">pass</td><td>first prefill</td><td class="num">24.7s (stores the prefix)</td></tr>
+<tr><td class="">pass</td><td>blocks on the device</td><td class="num">3 file(s), 1.3M, under /mnt/kv-nixl-nvmeof/nixl-native</td></tr>
+<tr><td class="">pass</td><td>both restarted on the same store</td><td class="num">/health after 175.6s</td></tr>
+<tr><td class="">pass</td><td>served from L2 after the restart</td><td class="num">3 chunk(s) from L2, 0 from L1; prefill 24.7s -&gt; 12.3s</td></tr>
+</tbody></table>
+</body></html>

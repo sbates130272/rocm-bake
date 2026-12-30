@@ -1,0 +1,269 @@
+{
+ "arch": "gfx1250",
+ "base_url": "https://github.com/sbates130272/rocm-bake/releases/download/wheels-10.2.0-gfx1250-20261222/",
+ "build": "20261222",
+ "files": [
+  {
+   "filename": "amd_aiter-0.1.33+rocm10.2.0-cp314-cp314-linux_x86_64.whl",
+   "metadata_sha256": "298ab7fdab18759b347b530bdf8492ceb948e02a45d7767ad766c5428b48f9cb",
+   "project": "amd-aiter",
+   "requires_python": ">=3.10",
+   "sha256": "708346d50dd413b7ea43d7d974582d1bd111f03488783ee2e29e8af099fc2c46",
+   "size": 168359124,
+   "version": "0.1.33+rocm10.2.0"
+  },
+  {
+   "filename": "amd_mori-1.2.5+rocm10.2.0-cp314-cp314-manylinux_2_39_x86_64.whl",
+   "metadata_sha256": "037005a48f652cf99cdcd4f35d14bb83fc75bf386edf27e32d409ff26953fd14",
+   "project": "amd-mori",
+   "requires_python": ">=3.10",
+   "sha256": "140d1cb205774e28c34b245acaff6764287e9ad0cc9b144800ad7c7f14a05130",
+   "size": 14444529,
+   "version": "1.2.5+rocm10.2.0"
+  },
+  {
+   "filename": "atom-0.1.12+rocm10.2.0-cp314-none-manylinux_2_38_x86_64.whl",
+   "metadata_sha256": "4cb5a9f12233dcb4143861f202bd4ccade5ca15aa72679ba98cbc8d307e5c699",
+   "project": "atom",
+   "requires_python": ">=3.10",
+   "sha256": "acbd2597fe7d173d663422e10c90a2f13232c76e5375d536b2a3f2a607305d23",
+   "size": 22647503,
+   "version": "0.1.12+rocm10.2.0"
+  },
+  {
+   "filename": "cupy-14.3.0+rocm10.2.0-cp314-cp314-manylinux_2_39_x86_64.whl",
+   "metadata_sha256": "f658659ae5e751dd7afc1a299b7db55ccdcea1e6f191e13613945021ba579449",
+   "project": "cupy",
+   "requires_python": ">=3.11",
+   "sha256": "951b39045d78e0584e6000b707e8a5ea36ef8a177ad53d4f7b39a523ed12569a",
+   "size": 49489698,
+   "version": "14.3.0+rocm10.2.0"
+  },
+  {
+   "filename": "lmcache-0.5.9+rocm10.2.0-cp314-cp314-manylinux_2_39_x86_64.whl",
+   "metadata_sha256": "4011a3cfb49474cd84e1a8f2f9aa14c90d92ce8997bb1125f878a05684d4452b",
+   "project": "lmcache",
+   "requires_python": "<3.15,>=3.10",
+   "sha256": "4a8909c04c2a6060452bd1e0fd2796ea2c3742af4e522f5edcfd5ae17f24fda7",
+   "size": 10733488,
+   "version": "0.5.9+rocm10.2.0"
+  },
+  {
+   "filename": "nixl-1.6.0+rocm10.2.0-py3-none-any.whl",
+   "metadata_sha256": "1d66f913d4b5cd7dbe064eacf540859b49fad65350a758b8ec016fe0660f6751",
+   "project": "nixl",
+   "requires_python": ">=3.10",
+   "sha256": "bc4caac2653209fb1428c21dad6e600a344338782d0d1c25a80ccbe363bc6a8a",
+   "size": 12092,
+   "version": "1.6.0+rocm10.2.0"
+  },
+  {
+   "filename": "nixl_rocm-1.6.0+rocm10.2.0-cp314-cp314-manylinux_2_39_x86_64.whl",
+   "metadata_sha256": "0b47891a02a39c77e127d9c8eab156918b0cbe14685275df875cad4780015537",
+   "project": "nixl-rocm",
+   "requires_python": ">=3.10",
+   "sha256": "48e2c8e320fcf77097d0caa6fb16e5dc9beba71980289969c7d847a54ba11dab",
+   "size": 13298079,
+   "version": "1.6.0+rocm10.2.0"
+  },
+  {
+   "filename": "rocm_torch-10.2.0.20261222+gfx1250.dfd2a97d-py3-none-any.whl",
+   "metadata_sha256": "ef107159ce87277342221c367e462a134d38e87ba1431610d8bdb704bf4c7f1c",
+   "project": "rocm-torch",
+   "requires_python": ">=3.14",
+   "sha256": "25216dcccbe01e0bd7143444d7ed95bb95c892aae73f0de260d67fb5297682c6",
+   "size": 1637,
+   "version": "10.2.0.20261222+gfx1250.dfd2a97d"
+  },
+  {
+   "filename": "torch-2.16.0a0+git27e20e8.rocm10.2.0-cp314-cp314-linux_x86_64.whl",
+   "metadata_sha256": "3b5c8dc1e0e74acb5a736c3457aeb5ef0a8e55fcdd81222808dc5447175bf5c1",
+   "project": "torch",
+   "requires_python": ">=3.11",
+   "sha256": "542b867e9180090047b5748cbae2ae5e1c05666b11dafa42b6973109d2b14759",
+   "size": 253180074,
+   "version": "2.16.0a0+git27e20e8.rocm10.2.0"
+  },
+  {
+   "filename": "torchvision-0.29.2+rocm10.2.0-py3-none-manylinux_2_39_x86_64.whl",
+   "metadata_sha256": "c1d5b8df0517c211e649585cd5d22ccb8e1f1447efa109781d7319f0c59fb303",
+   "project": "torchvision",
+   "requires_python": ">=3.10,!=3.14.1",
+   "sha256": "11cb06c9b350c65f635d543a38881a1bbd48cc0434787682091ffe64b1ba3aae",
+   "size": 1705842,
+   "version": "0.29.2+rocm10.2.0"
+  },
+  {
+   "filename": "triton-3.9.0+gitb7ddcf86.rocm10.2.0-cp314-cp314-linux_x86_64.whl",
+   "metadata_sha256": "e5768d623074afa1fb031d0f6ab03280568a3164718092f6be54bd1e1d5b188e",
+   "project": "triton",
+   "requires_python": ">=3.11,<3.16",
+   "sha256": "4748950809ea0a7108fa1ca234f640b2f87277412fdfb2b55e78777f400f8d6a",
+   "size": 461618221,
+   "version": "3.9.0+gitb7ddcf86.rocm10.2.0"
+  },
+  {
+   "filename": "triton_kernels-1.0.0-py3-none-any.whl",
+   "metadata_sha256": "6eefcbd2cec01d65f7ab1a406261675ff46234b6e51fc86c9f2c4c1f00b5c93f",
+   "project": "triton-kernels",
+   "requires_python": null,
+   "sha256": "6f528997ea1664274af0d1f5732e6d9457652a1e8fe6442e802ae884d58845ce",
+   "size": 149152,
+   "version": "1.0.0"
+  },
+  {
+   "filename": "vllm-0.35.0+rocm102-cp314-cp314-linux_x86_64.whl",
+   "metadata_sha256": "68432fba953d79cd8e2e8dab153c2915382cf0db74bb59c0a59ec1c776bdf019",
+   "project": "vllm",
+   "requires_python": "<3.15,>=3.11",
+   "sha256": "7b161aef0938a8574cf2239eceb22ecbe8b4e131d8072807128b3e5179ab1020",
+   "size": 73622790,
+   "version": "0.35.0+rocm102"
+  }
+ ],
+ "metapackage": "10.2.0.20261222+gfx1250.dfd2a97d",
+ "python": "3.14",
+ "rocm": "10.2.0-full",
+ "schema": 1,
+ "verdicts": [
+  {
+   "best": true,
+   "elf_members": 0,
+   "kind": "no-cpu-code",
+   "needs_glibc": null,
+   "newest_policy": "manylinux_2_41_x86_64",
+   "project": "amd-aiter",
+   "tag": "linux_x86_64",
+   "wheel": "amd_aiter-0.1.33+rocm10.2.0-cp314-cp314-linux_x86_64.whl"
+  },
+  {
+   "best": true,
+   "elf_members": 100,
+   "kind": "manylinux",
+   "needs_glibc": "2.38",
+   "needs_glibc_from": "amd_mori.libs/libabsl_base-e6c1071d.so.20260107.0.0",
+   "newest_policy": "manylinux_2_41_x86_64",
+   "project": "amd-mori",
+   "tag": "manylinux_2_39_x86_64",
+   "wheel": "amd_mori-1.2.5+rocm10.2.0-cp314-cp314-manylinux_2_39_x86_64.whl"
+  },
+  {
+   "best": true,
+   "elf_members": 1,
+   "kind": "manylinux",
+   "needs_glibc": "2.38",
+   "needs_glibc_from": "atom/mesh/target/release/libmesh.so",
+   "newest_policy": "manylinux_2_41_x86_64",
+   "project": "atom",
+   "tag": "manylinux_2_38_x86_64",
+   "wheel": "atom-0.1.12+rocm10.2.0-cp314-none-manylinux_2_38_x86_64.whl"
+  },
+  {
+   "best": true,
+   "elf_members": 64,
+   "kind": "manylinux",
+   "needs_glibc": "2.38",
+   "needs_glibc_from": "cupy/cuda/cub.cpython-314-x86_64-linux-gnu.so",
+   "newest_policy": "manylinux_2_41_x86_64",
+   "project": "cupy",
+   "tag": "manylinux_2_39_x86_64",
+   "wheel": "cupy-14.3.0+rocm10.2.0-cp314-cp314-manylinux_2_39_x86_64.whl"
+  },
+  {
+   "best": true,
+   "elf_members": 5,
+   "kind": "manylinux",
+   "needs_glibc": "2.34",
+   "needs_glibc_from": "lmcache/cuda_ops.cpython-314-x86_64-linux-gnu.so",
+   "newest_policy": "manylinux_2_41_x86_64",
+   "project": "lmcache",
+   "tag": "manylinux_2_39_x86_64",
+   "wheel": "lmcache-0.5.9+rocm10.2.0-cp314-cp314-manylinux_2_39_x86_64.whl"
+  },
+  {
+   "best": true,
+   "elf_members": 0,
+   "kind": "pure",
+   "needs_glibc": null,
+   "newest_policy": "manylinux_2_41_x86_64",
+   "project": "nixl",
+   "tag": "any",
+   "wheel": "nixl-1.6.0+rocm10.2.0-py3-none-any.whl"
+  },
+  {
+   "best": true,
+   "elf_members": 74,
+   "kind": "manylinux",
+   "needs_glibc": "2.38",
+   "needs_glibc_from": "nixl_rocm.libs/libucm-c9733b32.so.0.0.0",
+   "newest_policy": "manylinux_2_41_x86_64",
+   "project": "nixl-rocm",
+   "tag": "manylinux_2_39_x86_64",
+   "wheel": "nixl_rocm-1.6.0+rocm10.2.0-cp314-cp314-manylinux_2_39_x86_64.whl"
+  },
+  {
+   "best": true,
+   "elf_members": 0,
+   "kind": "pure",
+   "needs_glibc": null,
+   "newest_policy": "manylinux_2_41_x86_64",
+   "project": "rocm-torch",
+   "tag": "any",
+   "wheel": "rocm_torch-10.2.0.20261222+gfx1250.dfd2a97d-py3-none-any.whl"
+  },
+  {
+   "best": true,
+   "elf_members": 16,
+   "kind": "constrained",
+   "needs_glibc": "2.43",
+   "needs_glibc_from": "torch/lib/libtorch_cpu.so",
+   "newest_policy": "manylinux_2_41_x86_64",
+   "project": "torch",
+   "tag": "linux_x86_64",
+   "wheel": "torch-2.16.0a0+git27e20e8.rocm10.2.0-cp314-cp314-linux_x86_64.whl"
+  },
+  {
+   "best": true,
+   "elf_members": 6,
+   "kind": "manylinux",
+   "needs_glibc": "2.38",
+   "needs_glibc_from": "torchvision.libs/libjpeg-90a1eebe.so.8.2.2",
+   "newest_policy": "manylinux_2_41_x86_64",
+   "project": "torchvision",
+   "tag": "manylinux_2_39_x86_64",
+   "wheel": "torchvision-0.29.2+rocm10.2.0-py3-none-manylinux_2_39_x86_64.whl"
+  },
+  {
+   "best": true,
+   "elf_members": 23,
+   "kind": "constrained",
+   "needs_glibc": "2.43",
+   "needs_glibc_from": "triton/_C/libtriton.so",
+   "newest_policy": "manylinux_2_41_x86_64",
+   "project": "triton",
+   "tag": "linux_x86_64",
+   "wheel": "triton-3.9.0+gitb7ddcf86.rocm10.2.0-cp314-cp314-linux_x86_64.whl"
+  },
+  {
+   "best": true,
+   "elf_members": 0,
+   "kind": "pure",
+   "needs_glibc": null,
+   "newest_policy": "manylinux_2_41_x86_64",
+   "project": "triton-kernels",
+   "tag": "any",
+   "wheel": "triton_kernels-1.0.0-py3-none-any.whl"
+  },
+  {
+   "best": true,
+   "elf_members": 8,
+   "kind": "constrained",
+   "needs_glibc": "2.43",
+   "needs_glibc_from": "vllm/vllm-rs",
+   "newest_policy": "manylinux_2_41_x86_64",
+   "project": "vllm",
+   "tag": "linux_x86_64",
+   "wheel": "vllm-0.35.0+rocm102-cp314-cp314-linux_x86_64.whl"
+  }
+ ]
+}

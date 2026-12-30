@@ -1,0 +1,122 @@
+{
+ "runs": [
+  {
+   "stamp": "20261227T131436Z",
+   "build": "10.2.0.20261227+gfx1250.dfd2a97d",
+   "runner": "EPYC 9V74",
+   "runner_cpu": "AMD EPYC 9V74 80-Core Processor",
+   "stages": [
+    {
+     "name": "install",
+     "result": "pass",
+     "metrics": {
+      "seconds": 136.0
+     }
+    },
+    {
+     "name": "vllm",
+     "result": "pass",
+     "metrics": {
+      "startup_s": 250.7,
+      "serve_attempts": 1,
+      "decode_tps": 0.096,
+      "seconds": 417.9,
+      "translator_warnings": 7112
+     }
+    },
+    {
+     "name": "lmcache",
+     "result": "pass",
+     "metrics": {
+      "startup_s": 200.9,
+      "computed_s": 25.9,
+      "cached_s": 11.0,
+      "translator_warnings": 7112,
+      "seconds": 242.1
+     }
+    },
+    {
+     "name": "nixl-nvme",
+     "result": "pass",
+     "metrics": {
+      "startup_s": 198.0,
+      "computed_s": 27.2,
+      "translator_warnings": 7112,
+      "cached_s": 15.4,
+      "seconds": 447.8
+     }
+    },
+    {
+     "name": "nixl-nvmeof",
+     "result": "pass",
+     "metrics": {
+      "startup_s": 196.1,
+      "computed_s": 26.2,
+      "translator_warnings": 7112,
+      "cached_s": 10.9,
+      "seconds": 438.2
+     }
+    }
+   ]
+  },
+  {
+   "stamp": "20261223T011116Z",
+   "build": "10.2.0.20261222+gfx1250.dfd2a97d",
+   "runner": "Xeon 6975P-C",
+   "runner_cpu": "Intel(R) Xeon(R) 6975P-C",
+   "stages": [
+    {
+     "name": "install",
+     "result": "pass",
+     "metrics": {
+      "seconds": 110.7
+     }
+    },
+    {
+     "name": "vllm",
+     "result": "pass",
+     "metrics": {
+      "startup_s": 230.6,
+      "serve_attempts": 1,
+      "decode_tps": 0.12,
+      "seconds": 367.1,
+      "translator_warnings": 7112
+     }
+    },
+    {
+     "name": "lmcache",
+     "result": "pass",
+     "metrics": {
+      "startup_s": 190.8,
+      "computed_s": 23.4,
+      "cached_s": 8.8,
+      "translator_warnings": 7112,
+      "seconds": 230.3
+     }
+    },
+    {
+     "name": "nixl-nvme",
+     "result": "pass",
+     "metrics": {
+      "startup_s": 187.3,
+      "computed_s": 23.9,
+      "translator_warnings": 7112,
+      "cached_s": 9.0,
+      "seconds": 418.5
+     }
+    },
+    {
+     "name": "nixl-nvmeof",
+     "result": "pass",
+     "metrics": {
+      "startup_s": 186.3,
+      "computed_s": 24.7,
+      "translator_warnings": 7112,
+      "cached_s": 12.3,
+      "seconds": 410.2
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="272" viewBox="0 0 860 272" role="img" aria-label="Decode rate per run">
+<style>  .s{fill:#fff} .i{fill:#1f2328} .i2{fill:#656d76}  .g{stroke:#d0d7de;stroke-width:1}  text{font-family:ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif}  .l{font-size:10px} .t{font-size:12px;font-weight:600}  @media (prefers-color-scheme: dark){    .s{fill:#0d1117} .i{fill:#e6edf3} .i2{fill:#8b949e}    .g{stroke:#30363d} }</style>
+<rect class="s" width="860" height="272"/>
+<text class="i t" x="12" y="18">Decode rate (tok/s), emulated GPU</text>
+<line class="g" x1="54" y1="214.0" x2="844" y2="214.0"/>
+<text class="i2 l" x="48" y="217.0" text-anchor="end">0.00</text>
+<line class="g" x1="54" y1="167.5" x2="844" y2="167.5"/>
+<text class="i2 l" x="48" y="170.5" text-anchor="end">0.05</text>
+<line class="g" x1="54" y1="121.0" x2="844" y2="121.0"/>
+<text class="i2 l" x="48" y="124.0" text-anchor="end">0.10</text>
+<line class="g" x1="54" y1="74.5" x2="844" y2="74.5"/>
+<text class="i2 l" x="48" y="77.5" text-anchor="end">0.15</text>
+<line class="g" x1="54" y1="28.0" x2="844" y2="28.0"/>
+<text class="i2 l" x="48" y="31.0" text-anchor="end">0.20</text>
+<rect x="238.5" y="102.4" width="23.0" height="111.6" rx="2" fill="#2a78d6"/>
+<text class="i2 l" x="251.5" y="230" text-anchor="middle">20261223</text>
+<text class="i2 l" x="251.5" y="242" text-anchor="middle">Xeon 6975P-C</text>
+<rect x="633.5" y="124.7" width="23.0" height="89.3" rx="2" fill="#2a78d6"/>
+<text class="i2 l" x="646.5" y="230" text-anchor="middle">20261227</text>
+<text class="i2 l" x="646.5" y="242" text-anchor="middle">EPYC 9V74</text>
+<rect x="54" y="256" width="9" height="9" rx="2" fill="#2a78d6"/>
+<text class="i2 l" x="67" y="264">vLLM alone</text>
+</svg>

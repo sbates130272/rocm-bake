@@ -1,0 +1,2025 @@
+{
+ "generated": "2026-11-30T20:04:29+00:00",
+ "registry": "snoc-strix.fold-leaffish.ts.net:8080/rocm-pytorch",
+ "images": [
+  {
+   "repo": "rocm-runtime",
+   "tag": "10.1.0-full-gfx1250",
+   "arch": "gfx1250",
+   "pushed": "2023-11-14T22:13:20Z",
+   "tags": 22,
+   "bytes": 1370274615,
+   "shared_bytes": 1370274615,
+   "own_bytes": 0
+  },
+  {
+   "repo": "base",
+   "tag": "10.1.0-full-3.14-gfx1250",
+   "arch": "gfx1250",
+   "pushed": "2023-11-14T22:13:20Z",
+   "tags": 22,
+   "bytes": 1612070804,
+   "shared_bytes": 1612070804,
+   "own_bytes": 0
+  },
+  {
+   "repo": "pytorch",
+   "tag": "2.15.0-10.2.0-full-gfx1250",
+   "arch": "gfx1250",
+   "pushed": "2026-11-27T13:51:39-06:00",
+   "tags": 23,
+   "bytes": 2554561104,
+   "shared_bytes": 1733428708,
+   "own_bytes": 821132396
+  },
+  {
+   "repo": "runtime",
+   "tag": "2.14.1-10.1.0-full",
+   "arch": "noarch",
+   "pushed": "2026-10-27T08:21:27-06:00",
+   "tags": 5,
+   "bytes": 9441216300,
+   "shared_bytes": 16,
+   "own_bytes": 9441216284
+  },
+  {
+   "repo": "vllm",
+   "tag": "v0.33.0-10.1.0-full-gfx1250",
+   "arch": "gfx1250",
+   "pushed": "2026-11-10T12:19:13-06:00",
+   "tags": 21,
+   "bytes": 3063820022,
+   "shared_bytes": 2443713341,
+   "own_bytes": 620106681
+  },
+  {
+   "repo": "lmcache",
+   "tag": "v0.5.6-10.1.0-full-gfx1250",
+   "arch": "gfx1250",
+   "pushed": "2026-11-10T12:19:13-06:00",
+   "tags": 22,
+   "bytes": 2654349770,
+   "shared_bytes": 2443713341,
+   "own_bytes": 210636429
+  },
+  {
+   "repo": "mori",
+   "tag": "v1.2.3.post1-10.2.0-full-gfx1250",
+   "arch": "gfx1250",
+   "pushed": "2026-11-26T11:59:16-06:00",
+   "tags": 9,
+   "bytes": 1758719980,
+   "shared_bytes": 1733428724,
+   "own_bytes": 25291256
+  }
+ ],
+ "wheels": [
+  {
+   "repo": "pytorch-wheel",
+   "tag": "2.15.0-10.2.0-full-gfx1250",
+   "arch": "gfx1250",
+   "pushed": "2026-11-27T13:51:39-06:00",
+   "tags": 23,
+   "bytes": 355321501,
+   "shared_bytes": 0,
+   "own_bytes": 355321501
+  },
+  {
+   "repo": "triton-wheel",
+   "tag": "3.9.0-10.2.0-full",
+   "arch": "noarch",
+   "pushed": "2026-11-27T13:51:39-06:00",
+   "tags": 18,
+   "bytes": 452140593,
+   "shared_bytes": 0,
+   "own_bytes": 452140593
+  },
+  {
+   "repo": "aiter-wheel",
+   "tag": "2.15.0-10.2.0-full-gfx1250",
+   "arch": "gfx1250",
+   "pushed": "2026-11-27T13:51:39-06:00",
+   "tags": 23,
+   "bytes": 156949211,
+   "shared_bytes": 0,
+   "own_bytes": 156949211
+  },
+  {
+   "repo": "nixl-wheel",
+   "tag": "v1.5.2-10.2.0-full-gfx1250",
+   "arch": "gfx1250",
+   "pushed": "2026-11-27T13:51:39-06:00",
+   "tags": 22,
+   "bytes": 14399137,
+   "shared_bytes": 0,
+   "own_bytes": 14399137
+  },
+  {
+   "repo": "torchvision-wheel",
+   "tag": "v0.29.2-10.2.0-full-gfx1250",
+   "arch": "gfx1250",
+   "pushed": "2026-11-27T13:51:39-06:00",
+   "tags": 21,
+   "bytes": 1696183,
+   "shared_bytes": 0,
+   "own_bytes": 1696183
+  },
+  {
+   "repo": "atom-wheel",
+   "tag": "v0.1.10-10.2.0-full-gfx1250",
+   "arch": "gfx1250",
+   "pushed": "2026-11-27T13:51:39-06:00",
+   "tags": 25,
+   "bytes": 30042057,
+   "shared_bytes": 0,
+   "own_bytes": 30042057
+  },
+  {
+   "repo": "cupy-wheel",
+   "tag": "v14.2.0-10.2.0-full-gfx1250",
+   "arch": "gfx1250",
+   "pushed": "2026-11-27T13:51:39-06:00",
+   "tags": 21,
+   "bytes": 43571540,
+   "shared_bytes": 0,
+   "own_bytes": 43571540
+  },
+  {
+   "repo": "vllm-wheel",
+   "tag": "v0.34.0-10.2.0-full-gfx1250",
+   "arch": "gfx1250",
+   "pushed": "2026-11-27T13:51:39-06:00",
+   "tags": 27,
+   "bytes": 70311165,
+   "shared_bytes": 0,
+   "own_bytes": 70311165
+  },
+  {
+   "repo": "lmcache-wheel",
+   "tag": "v0.5.8-10.2.0-full-gfx1250",
+   "arch": "gfx1250",
+   "pushed": "2026-11-27T13:51:39-06:00",
+   "tags": 34,
+   "bytes": 10599135,
+   "shared_bytes": 0,
+   "own_bytes": 10599135
+  },
+  {
+   "repo": "mori-wheel",
+   "tag": "v1.2.5-10.2.0-full-gfx1250",
+   "arch": "gfx1250",
+   "pushed": "2026-11-27T13:51:39-06:00",
+   "tags": 18,
+   "bytes": 14156012,
+   "shared_bytes": 0,
+   "own_bytes": 14156012
+  }
+ ],
+ "caches": [
+  {
+   "repo": "rocm-runtime-cache",
+   "tags": 4,
+   "bytes": 44208051660
+  },
+  {
+   "repo": "base-cache",
+   "tags": 6,
+   "bytes": 25445328779
+  },
+  {
+   "repo": "pytorch-cache",
+   "tags": 6,
+   "bytes": 46308325889
+  },
+  {
+   "repo": "pytorch-src-cache",
+   "tags": 1,
+   "bytes": 4186339315
+  },
+  {
+   "repo": "runtime-cache",
+   "tags": 2,
+   "bytes": 17120026588
+  },
+  {
+   "repo": "vllm-cache",
+   "tags": 6,
+   "bytes": 45869714195
+  },
+  {
+   "repo": "lmcache-cache",
+   "tags": 6,
+   "bytes": 33890712357
+  },
+  {
+   "repo": "triton-wheel-cache",
+   "tags": 2,
+   "bytes": 22960504404
+  },
+  {
+   "repo": "aiter-wheel-cache",
+   "tags": 6,
+   "bytes": 43313900080
+  },
+  {
+   "repo": "cupy-wheel-cache",
+   "tags": 6,
+   "bytes": 27851055871
+  },
+  {
+   "repo": "nixl-wheel-cache",
+   "tags": 6,
+   "bytes": 45279232198
+  },
+  {
+   "repo": "torchvision-wheel-cache",
+   "tags": 4,
+   "bytes": 10889230745
+  },
+  {
+   "repo": "atom-wheel-cache",
+   "tags": 4,
+   "bytes": 16340232584
+  },
+  {
+   "repo": "atom-vllm-cache",
+   "tags": 1,
+   "bytes": 32702105752
+  },
+  {
+   "repo": "mori-cache",
+   "tags": 4,
+   "bytes": 8384096327
+  },
+  {
+   "repo": "vllm-emu-cache",
+   "tags": 1,
+   "bytes": 2217717740
+  },
+  {
+   "repo": "vllm-emu-capture-cache",
+   "tags": 1,
+   "bytes": 3056564601
+  },
+  {
+   "repo": "vllm-cpu-cache",
+   "tags": 1,
+   "bytes": 2778747995
+  },
+  {
+   "repo": "lmcache-cpu-cache",
+   "tags": 1,
+   "bytes": 982114016
+  }
+ ],
+ "history": [
+  {
+   "generated": "2026-11-03T19:51:09+00:00",
+   "images": [
+    {
+     "repo": "rocm-runtime",
+     "tag": "10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2023-11-14T22:13:20Z",
+     "tags": 7,
+     "bytes": 1417953482,
+     "shared_bytes": 1417953482,
+     "own_bytes": 0
+    },
+    {
+     "repo": "base",
+     "tag": "10.1.0-full-3.14-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2023-11-14T22:13:20Z",
+     "tags": 32,
+     "bytes": 1659754715,
+     "shared_bytes": 1659754715,
+     "own_bytes": 0
+    },
+    {
+     "repo": "pytorch",
+     "tag": "2.15.0-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T10:03:43-06:00",
+     "tags": 26,
+     "bytes": 2531955562,
+     "shared_bytes": 2531955562,
+     "own_bytes": 0
+    },
+    {
+     "repo": "runtime",
+     "tag": "2.15.0-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T13:33:41-06:00",
+     "tags": 6,
+     "bytes": 2501979306,
+     "shared_bytes": 1417953498,
+     "own_bytes": 1084025808
+    },
+    {
+     "repo": "vllm",
+     "tag": "v0.33.0-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T11:25:06-06:00",
+     "tags": 10,
+     "bytes": 3167944425,
+     "shared_bytes": 2531955578,
+     "own_bytes": 635988847
+    },
+    {
+     "repo": "lmcache",
+     "tag": "v0.5.6-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T11:25:06-06:00",
+     "tags": 8,
+     "bytes": 2747896252,
+     "shared_bytes": 2531955578,
+     "own_bytes": 215940674
+    }
+   ],
+   "wheels": [
+    {
+     "repo": "pytorch-wheel",
+     "tag": "2.15.0-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T10:03:43-06:00",
+     "tags": 26,
+     "bytes": 401464101,
+     "shared_bytes": 0,
+     "own_bytes": 401464101
+    },
+    {
+     "repo": "triton-wheel",
+     "tag": "10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-10-28T12:31:46-06:00",
+     "tags": 34,
+     "bytes": 412079605,
+     "shared_bytes": 0,
+     "own_bytes": 412079605
+    },
+    {
+     "repo": "aiter-wheel",
+     "tag": "2.15.0-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T10:03:43-06:00",
+     "tags": 18,
+     "bytes": 140179175,
+     "shared_bytes": 0,
+     "own_bytes": 140179175
+    },
+    {
+     "repo": "nixl-wheel",
+     "tag": "v1.5.2-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T11:25:06-06:00",
+     "tags": 21,
+     "bytes": 12802387,
+     "shared_bytes": 0,
+     "own_bytes": 12802387
+    },
+    {
+     "repo": "cupy-wheel",
+     "tag": "v14.2.0-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T11:25:06-06:00",
+     "tags": 20,
+     "bytes": 43531983,
+     "shared_bytes": 0,
+     "own_bytes": 43531983
+    },
+    {
+     "repo": "vllm-wheel",
+     "tag": "v0.33.0-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T11:25:06-06:00",
+     "tags": 18,
+     "bytes": 78426027,
+     "shared_bytes": 0,
+     "own_bytes": 78426027
+    },
+    {
+     "repo": "lmcache-wheel",
+     "tag": "v0.5.6-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T11:25:06-06:00",
+     "tags": 20,
+     "bytes": 9068878,
+     "shared_bytes": 0,
+     "own_bytes": 9068878
+    }
+   ],
+   "caches": [
+    {
+     "repo": "rocm-runtime-cache",
+     "tags": 2,
+     "bytes": 21195614743
+    },
+    {
+     "repo": "base-cache",
+     "tags": 3,
+     "bytes": 29395531440
+    },
+    {
+     "repo": "pytorch-cache",
+     "tags": 5,
+     "bytes": 73588947341
+    },
+    {
+     "repo": "runtime-cache",
+     "tags": 2,
+     "bytes": 17120026588
+    },
+    {
+     "repo": "vllm-cache",
+     "tags": 4,
+     "bytes": 46431651054
+    },
+    {
+     "repo": "lmcache-cache",
+     "tags": 5,
+     "bytes": 48429210927
+    },
+    {
+     "repo": "triton-wheel-cache",
+     "tags": 2,
+     "bytes": 32400576370
+    },
+    {
+     "repo": "aiter-wheel-cache",
+     "tags": 4,
+     "bytes": 56940764333
+    },
+    {
+     "repo": "cupy-wheel-cache",
+     "tags": 5,
+     "bytes": 39928707249
+    },
+    {
+     "repo": "nixl-wheel-cache",
+     "tags": 5,
+     "bytes": 58317298554
+    }
+   ]
+  },
+  {
+   "generated": "2026-11-03T19:57:23+00:00",
+   "images": [
+    {
+     "repo": "rocm-runtime",
+     "tag": "10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2023-11-14T22:13:20Z",
+     "tags": 7,
+     "bytes": 1417953482,
+     "shared_bytes": 1417953482,
+     "own_bytes": 0
+    },
+    {
+     "repo": "base",
+     "tag": "10.1.0-full-3.14-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2023-11-14T22:13:20Z",
+     "tags": 32,
+     "bytes": 1659754715,
+     "shared_bytes": 1659754715,
+     "own_bytes": 0
+    },
+    {
+     "repo": "pytorch",
+     "tag": "2.15.0-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T10:03:43-06:00",
+     "tags": 26,
+     "bytes": 2531955562,
+     "shared_bytes": 2531955562,
+     "own_bytes": 0
+    },
+    {
+     "repo": "runtime",
+     "tag": "2.15.0-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T13:33:41-06:00",
+     "tags": 6,
+     "bytes": 2501979306,
+     "shared_bytes": 1417953498,
+     "own_bytes": 1084025808
+    },
+    {
+     "repo": "vllm",
+     "tag": "v0.33.0-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T11:25:06-06:00",
+     "tags": 10,
+     "bytes": 3167944425,
+     "shared_bytes": 2531955578,
+     "own_bytes": 635988847
+    },
+    {
+     "repo": "lmcache",
+     "tag": "v0.5.6-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T11:25:06-06:00",
+     "tags": 8,
+     "bytes": 2747896252,
+     "shared_bytes": 2531955578,
+     "own_bytes": 215940674
+    }
+   ],
+   "wheels": [
+    {
+     "repo": "pytorch-wheel",
+     "tag": "2.15.0-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T10:03:43-06:00",
+     "tags": 26,
+     "bytes": 401464101,
+     "shared_bytes": 0,
+     "own_bytes": 401464101
+    },
+    {
+     "repo": "triton-wheel",
+     "tag": "10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-10-28T12:31:46-06:00",
+     "tags": 34,
+     "bytes": 412079605,
+     "shared_bytes": 0,
+     "own_bytes": 412079605
+    },
+    {
+     "repo": "aiter-wheel",
+     "tag": "2.15.0-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T10:03:43-06:00",
+     "tags": 18,
+     "bytes": 140179175,
+     "shared_bytes": 0,
+     "own_bytes": 140179175
+    },
+    {
+     "repo": "nixl-wheel",
+     "tag": "v1.5.2-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T11:25:06-06:00",
+     "tags": 21,
+     "bytes": 12802387,
+     "shared_bytes": 0,
+     "own_bytes": 12802387
+    },
+    {
+     "repo": "cupy-wheel",
+     "tag": "v14.2.0-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T11:25:06-06:00",
+     "tags": 20,
+     "bytes": 43531983,
+     "shared_bytes": 0,
+     "own_bytes": 43531983
+    },
+    {
+     "repo": "vllm-wheel",
+     "tag": "v0.33.0-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T11:25:06-06:00",
+     "tags": 18,
+     "bytes": 78426027,
+     "shared_bytes": 0,
+     "own_bytes": 78426027
+    },
+    {
+     "repo": "lmcache-wheel",
+     "tag": "v0.5.6-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T11:25:06-06:00",
+     "tags": 20,
+     "bytes": 9068878,
+     "shared_bytes": 0,
+     "own_bytes": 9068878
+    }
+   ],
+   "caches": [
+    {
+     "repo": "rocm-runtime-cache",
+     "tags": 2,
+     "bytes": 21195614743
+    },
+    {
+     "repo": "base-cache",
+     "tags": 3,
+     "bytes": 29395531440
+    },
+    {
+     "repo": "pytorch-cache",
+     "tags": 5,
+     "bytes": 73588947341
+    },
+    {
+     "repo": "runtime-cache",
+     "tags": 2,
+     "bytes": 17120026588
+    },
+    {
+     "repo": "vllm-cache",
+     "tags": 4,
+     "bytes": 46431651054
+    },
+    {
+     "repo": "lmcache-cache",
+     "tags": 5,
+     "bytes": 48429210927
+    },
+    {
+     "repo": "triton-wheel-cache",
+     "tags": 2,
+     "bytes": 32400576370
+    },
+    {
+     "repo": "aiter-wheel-cache",
+     "tags": 4,
+     "bytes": 56940764333
+    },
+    {
+     "repo": "cupy-wheel-cache",
+     "tags": 5,
+     "bytes": 39928707249
+    },
+    {
+     "repo": "nixl-wheel-cache",
+     "tags": 5,
+     "bytes": 58317298554
+    }
+   ]
+  },
+  {
+   "generated": "2026-11-30T20:03:33+00:00",
+   "images": [
+    {
+     "repo": "rocm-runtime",
+     "tag": "10.1.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2023-11-14T22:13:20Z",
+     "tags": 22,
+     "bytes": 1772696402,
+     "shared_bytes": 1772696402,
+     "own_bytes": 0
+    },
+    {
+     "repo": "base",
+     "tag": "10.1.0-full-3.14-gfx950",
+     "arch": "gfx950",
+     "pushed": "2023-11-14T22:13:20Z",
+     "tags": 22,
+     "bytes": 2014499218,
+     "shared_bytes": 2014499218,
+     "own_bytes": 0
+    },
+    {
+     "repo": "pytorch",
+     "tag": "2.15.0-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 23,
+     "bytes": 2952634598,
+     "shared_bytes": 2138392202,
+     "own_bytes": 814242396
+    },
+    {
+     "repo": "runtime",
+     "tag": "2.14.1-10.1.0-full",
+     "arch": "noarch",
+     "pushed": "2026-10-27T08:21:27-06:00",
+     "tags": 5,
+     "bytes": 9441216300,
+     "shared_bytes": 16,
+     "own_bytes": 9441216284
+    },
+    {
+     "repo": "vllm",
+     "tag": "v0.33.0-10.1.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-10T12:19:13-06:00",
+     "tags": 21,
+     "bytes": 3472169653,
+     "shared_bytes": 2838076540,
+     "own_bytes": 634093113
+    },
+    {
+     "repo": "lmcache",
+     "tag": "v0.5.6-10.1.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-10T12:19:13-06:00",
+     "tags": 22,
+     "bytes": 3048629899,
+     "shared_bytes": 2838076540,
+     "own_bytes": 210553359
+    },
+    {
+     "repo": "mori",
+     "tag": "v1.2.3.post1-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-26T11:59:16-06:00",
+     "tags": 9,
+     "bytes": 2163674083,
+     "shared_bytes": 2138392218,
+     "own_bytes": 25281865
+    }
+   ],
+   "wheels": [
+    {
+     "repo": "pytorch-wheel",
+     "tag": "2.15.0-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 23,
+     "bytes": 352857792,
+     "shared_bytes": 0,
+     "own_bytes": 352857792
+    },
+    {
+     "repo": "triton-wheel",
+     "tag": "10.1.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-10-27T13:51:07-06:00",
+     "tags": 18,
+     "bytes": 412078897,
+     "shared_bytes": 0,
+     "own_bytes": 412078897
+    },
+    {
+     "repo": "aiter-wheel",
+     "tag": "2.15.0-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 23,
+     "bytes": 157027880,
+     "shared_bytes": 0,
+     "own_bytes": 157027880
+    },
+    {
+     "repo": "nixl-wheel",
+     "tag": "v1.5.2-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 22,
+     "bytes": 14398776,
+     "shared_bytes": 0,
+     "own_bytes": 14398776
+    },
+    {
+     "repo": "torchvision-wheel",
+     "tag": "v0.29.2-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 21,
+     "bytes": 1684886,
+     "shared_bytes": 0,
+     "own_bytes": 1684886
+    },
+    {
+     "repo": "atom-wheel",
+     "tag": "v0.1.10-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 25,
+     "bytes": 30038980,
+     "shared_bytes": 0,
+     "own_bytes": 30038980
+    },
+    {
+     "repo": "cupy-wheel",
+     "tag": "v14.2.0-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 21,
+     "bytes": 43216993,
+     "shared_bytes": 0,
+     "own_bytes": 43216993
+    },
+    {
+     "repo": "vllm-wheel",
+     "tag": "v0.34.0-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 27,
+     "bytes": 82970280,
+     "shared_bytes": 0,
+     "own_bytes": 82970280
+    },
+    {
+     "repo": "lmcache-wheel",
+     "tag": "v0.5.8-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 34,
+     "bytes": 10575414,
+     "shared_bytes": 0,
+     "own_bytes": 10575414
+    },
+    {
+     "repo": "mori-wheel",
+     "tag": "v1.2.5-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 18,
+     "bytes": 14175491,
+     "shared_bytes": 0,
+     "own_bytes": 14175491
+    }
+   ],
+   "caches": [
+    {
+     "repo": "rocm-runtime-cache",
+     "tags": 4,
+     "bytes": 44208051660
+    },
+    {
+     "repo": "base-cache",
+     "tags": 6,
+     "bytes": 25445328779
+    },
+    {
+     "repo": "pytorch-cache",
+     "tags": 6,
+     "bytes": 46308325889
+    },
+    {
+     "repo": "pytorch-src-cache",
+     "tags": 1,
+     "bytes": 4186339315
+    },
+    {
+     "repo": "runtime-cache",
+     "tags": 2,
+     "bytes": 17120026588
+    },
+    {
+     "repo": "vllm-cache",
+     "tags": 6,
+     "bytes": 45869714195
+    },
+    {
+     "repo": "lmcache-cache",
+     "tags": 6,
+     "bytes": 33890712357
+    },
+    {
+     "repo": "triton-wheel-cache",
+     "tags": 2,
+     "bytes": 22960504404
+    },
+    {
+     "repo": "aiter-wheel-cache",
+     "tags": 6,
+     "bytes": 43313900080
+    },
+    {
+     "repo": "cupy-wheel-cache",
+     "tags": 6,
+     "bytes": 27851055871
+    },
+    {
+     "repo": "nixl-wheel-cache",
+     "tags": 6,
+     "bytes": 45279232198
+    },
+    {
+     "repo": "torchvision-wheel-cache",
+     "tags": 4,
+     "bytes": 10889230745
+    },
+    {
+     "repo": "atom-wheel-cache",
+     "tags": 4,
+     "bytes": 16340232584
+    },
+    {
+     "repo": "atom-vllm-cache",
+     "tags": 1,
+     "bytes": 32702105752
+    },
+    {
+     "repo": "mori-cache",
+     "tags": 4,
+     "bytes": 8384096327
+    },
+    {
+     "repo": "vllm-emu-cache",
+     "tags": 1,
+     "bytes": 2217717740
+    },
+    {
+     "repo": "vllm-emu-capture-cache",
+     "tags": 1,
+     "bytes": 3056564601
+    },
+    {
+     "repo": "vllm-cpu-cache",
+     "tags": 1,
+     "bytes": 2778747995
+    },
+    {
+     "repo": "lmcache-cpu-cache",
+     "tags": 1,
+     "bytes": 982114016
+    }
+   ]
+  },
+  {
+   "generated": "2026-11-30T20:03:36+00:00",
+   "images": [
+    {
+     "repo": "rocm-runtime",
+     "tag": "10.1.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2023-11-14T22:13:20Z",
+     "tags": 22,
+     "bytes": 1772696402,
+     "shared_bytes": 1772696402,
+     "own_bytes": 0
+    },
+    {
+     "repo": "base",
+     "tag": "10.1.0-full-3.14-gfx950",
+     "arch": "gfx950",
+     "pushed": "2023-11-14T22:13:20Z",
+     "tags": 22,
+     "bytes": 2014499218,
+     "shared_bytes": 2014499218,
+     "own_bytes": 0
+    },
+    {
+     "repo": "pytorch",
+     "tag": "2.15.0-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 23,
+     "bytes": 2952634598,
+     "shared_bytes": 2138392202,
+     "own_bytes": 814242396
+    },
+    {
+     "repo": "runtime",
+     "tag": "2.14.1-10.1.0-full",
+     "arch": "noarch",
+     "pushed": "2026-10-27T08:21:27-06:00",
+     "tags": 5,
+     "bytes": 9441216300,
+     "shared_bytes": 16,
+     "own_bytes": 9441216284
+    },
+    {
+     "repo": "vllm",
+     "tag": "v0.33.0-10.1.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-10T12:19:13-06:00",
+     "tags": 21,
+     "bytes": 3472169653,
+     "shared_bytes": 2838076540,
+     "own_bytes": 634093113
+    },
+    {
+     "repo": "lmcache",
+     "tag": "v0.5.6-10.1.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-10T12:19:13-06:00",
+     "tags": 22,
+     "bytes": 3048629899,
+     "shared_bytes": 2838076540,
+     "own_bytes": 210553359
+    },
+    {
+     "repo": "mori",
+     "tag": "v1.2.3.post1-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-26T11:59:16-06:00",
+     "tags": 9,
+     "bytes": 2163674083,
+     "shared_bytes": 2138392218,
+     "own_bytes": 25281865
+    }
+   ],
+   "wheels": [
+    {
+     "repo": "pytorch-wheel",
+     "tag": "2.15.0-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 23,
+     "bytes": 352857792,
+     "shared_bytes": 0,
+     "own_bytes": 352857792
+    },
+    {
+     "repo": "triton-wheel",
+     "tag": "10.1.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-10-27T13:51:07-06:00",
+     "tags": 18,
+     "bytes": 412078897,
+     "shared_bytes": 0,
+     "own_bytes": 412078897
+    },
+    {
+     "repo": "aiter-wheel",
+     "tag": "2.15.0-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 23,
+     "bytes": 157027880,
+     "shared_bytes": 0,
+     "own_bytes": 157027880
+    },
+    {
+     "repo": "nixl-wheel",
+     "tag": "v1.5.2-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 22,
+     "bytes": 14398776,
+     "shared_bytes": 0,
+     "own_bytes": 14398776
+    },
+    {
+     "repo": "torchvision-wheel",
+     "tag": "v0.29.2-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 21,
+     "bytes": 1684886,
+     "shared_bytes": 0,
+     "own_bytes": 1684886
+    },
+    {
+     "repo": "atom-wheel",
+     "tag": "v0.1.10-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 25,
+     "bytes": 30038980,
+     "shared_bytes": 0,
+     "own_bytes": 30038980
+    },
+    {
+     "repo": "cupy-wheel",
+     "tag": "v14.2.0-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 21,
+     "bytes": 43216993,
+     "shared_bytes": 0,
+     "own_bytes": 43216993
+    },
+    {
+     "repo": "vllm-wheel",
+     "tag": "v0.34.0-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 27,
+     "bytes": 82970280,
+     "shared_bytes": 0,
+     "own_bytes": 82970280
+    },
+    {
+     "repo": "lmcache-wheel",
+     "tag": "v0.5.8-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 34,
+     "bytes": 10575414,
+     "shared_bytes": 0,
+     "own_bytes": 10575414
+    },
+    {
+     "repo": "mori-wheel",
+     "tag": "v1.2.5-10.2.0-full-gfx950",
+     "arch": "gfx950",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 18,
+     "bytes": 14175491,
+     "shared_bytes": 0,
+     "own_bytes": 14175491
+    }
+   ],
+   "caches": [
+    {
+     "repo": "rocm-runtime-cache",
+     "tags": 4,
+     "bytes": 44208051660
+    },
+    {
+     "repo": "base-cache",
+     "tags": 6,
+     "bytes": 25445328779
+    },
+    {
+     "repo": "pytorch-cache",
+     "tags": 6,
+     "bytes": 46308325889
+    },
+    {
+     "repo": "pytorch-src-cache",
+     "tags": 1,
+     "bytes": 4186339315
+    },
+    {
+     "repo": "runtime-cache",
+     "tags": 2,
+     "bytes": 17120026588
+    },
+    {
+     "repo": "vllm-cache",
+     "tags": 6,
+     "bytes": 45869714195
+    },
+    {
+     "repo": "lmcache-cache",
+     "tags": 6,
+     "bytes": 33890712357
+    },
+    {
+     "repo": "triton-wheel-cache",
+     "tags": 2,
+     "bytes": 22960504404
+    },
+    {
+     "repo": "aiter-wheel-cache",
+     "tags": 6,
+     "bytes": 43313900080
+    },
+    {
+     "repo": "cupy-wheel-cache",
+     "tags": 6,
+     "bytes": 27851055871
+    },
+    {
+     "repo": "nixl-wheel-cache",
+     "tags": 6,
+     "bytes": 45279232198
+    },
+    {
+     "repo": "torchvision-wheel-cache",
+     "tags": 4,
+     "bytes": 10889230745
+    },
+    {
+     "repo": "atom-wheel-cache",
+     "tags": 4,
+     "bytes": 16340232584
+    },
+    {
+     "repo": "atom-vllm-cache",
+     "tags": 1,
+     "bytes": 32702105752
+    },
+    {
+     "repo": "mori-cache",
+     "tags": 4,
+     "bytes": 8384096327
+    },
+    {
+     "repo": "vllm-emu-cache",
+     "tags": 1,
+     "bytes": 2217717740
+    },
+    {
+     "repo": "vllm-emu-capture-cache",
+     "tags": 1,
+     "bytes": 3056564601
+    },
+    {
+     "repo": "vllm-cpu-cache",
+     "tags": 1,
+     "bytes": 2778747995
+    },
+    {
+     "repo": "lmcache-cpu-cache",
+     "tags": 1,
+     "bytes": 982114016
+    }
+   ]
+  },
+  {
+   "generated": "2026-11-30T20:03:57+00:00",
+   "images": [
+    {
+     "repo": "rocm-runtime",
+     "tag": "10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2023-11-14T22:13:20Z",
+     "tags": 22,
+     "bytes": 2036333764,
+     "shared_bytes": 2036333764,
+     "own_bytes": 0
+    },
+    {
+     "repo": "base",
+     "tag": "10.1.0-full-3.14-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2023-11-14T22:13:20Z",
+     "tags": 22,
+     "bytes": 2278157173,
+     "shared_bytes": 2036333780,
+     "own_bytes": 241823393
+    },
+    {
+     "repo": "pytorch",
+     "tag": "2.15.0-10.2.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 23,
+     "bytes": 2620693609,
+     "shared_bytes": 1757849698,
+     "own_bytes": 862843911
+    },
+    {
+     "repo": "runtime",
+     "tag": "2.15.0-10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-03T13:33:41-06:00",
+     "tags": 5,
+     "bytes": 2501979306,
+     "shared_bytes": 32,
+     "own_bytes": 2501979274
+    },
+    {
+     "repo": "vllm",
+     "tag": "v0.34.0-10.2.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-19T16:04:09-06:00",
+     "tags": 21,
+     "bytes": 3221403462,
+     "shared_bytes": 2620705454,
+     "own_bytes": 600698008
+    },
+    {
+     "repo": "lmcache",
+     "tag": "v0.5.8rc1-10.2.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-19T16:04:09-06:00",
+     "tags": 22,
+     "bytes": 2831218091,
+     "shared_bytes": 2620705454,
+     "own_bytes": 210512637
+    },
+    {
+     "repo": "mori",
+     "tag": "v1.2.3.post1-10.2.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-26T11:59:16-06:00",
+     "tags": 9,
+     "bytes": 1783137685,
+     "shared_bytes": 1757849714,
+     "own_bytes": 25287971
+    }
+   ],
+   "wheels": [
+    {
+     "repo": "pytorch-wheel",
+     "tag": "2.15.0-10.2.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 23,
+     "bytes": 397383521,
+     "shared_bytes": 0,
+     "own_bytes": 397383521
+    },
+    {
+     "repo": "triton-wheel",
+     "tag": "10.1.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-10-28T12:31:46-06:00",
+     "tags": 18,
+     "bytes": 412079605,
+     "shared_bytes": 0,
+     "own_bytes": 412079605
+    },
+    {
+     "repo": "aiter-wheel",
+     "tag": "2.15.0-10.2.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 23,
+     "bytes": 156922783,
+     "shared_bytes": 0,
+     "own_bytes": 156922783
+    },
+    {
+     "repo": "nixl-wheel",
+     "tag": "v1.5.2-10.2.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 22,
+     "bytes": 14398882,
+     "shared_bytes": 0,
+     "own_bytes": 14398882
+    },
+    {
+     "repo": "torchvision-wheel",
+     "tag": "v0.29.2-10.2.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 21,
+     "bytes": 1714353,
+     "shared_bytes": 0,
+     "own_bytes": 1714353
+    },
+    {
+     "repo": "atom-wheel",
+     "tag": "v0.1.10-10.2.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 25,
+     "bytes": 30042212,
+     "shared_bytes": 0,
+     "own_bytes": 30042212
+    },
+    {
+     "repo": "cupy-wheel",
+     "tag": "v14.2.0-10.2.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 21,
+     "bytes": 43575112,
+     "shared_bytes": 0,
+     "own_bytes": 43575112
+    },
+    {
+     "repo": "vllm-wheel",
+     "tag": "v0.34.0-10.2.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 27,
+     "bytes": 83123975,
+     "shared_bytes": 0,
+     "own_bytes": 83123975
+    },
+    {
+     "repo": "lmcache-wheel",
+     "tag": "v0.5.8-10.2.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 34,
+     "bytes": 10592269,
+     "shared_bytes": 0,
+     "own_bytes": 10592269
+    },
+    {
+     "repo": "mori-wheel",
+     "tag": "v1.2.5-10.2.0-full-gfx1201",
+     "arch": "gfx1201",
+     "pushed": "2026-11-27T09:49:38-06:00",
+     "tags": 18,
+     "bytes": 14167710,
+     "shared_bytes": 0,
+     "own_bytes": 14167710
+    }
+   ],
+   "caches": [
+    {
+     "repo": "rocm-runtime-cache",
+     "tags": 4,
+     "bytes": 44208051660
+    },
+    {
+     "repo": "base-cache",
+     "tags": 6,
+     "bytes": 25445328779
+    },
+    {
+     "repo": "pytorch-cache",
+     "tags": 6,
+     "bytes": 46308325889
+    },
+    {
+     "repo": "pytorch-src-cache",
+     "tags": 1,
+     "bytes": 4186339315
+    },
+    {
+     "repo": "runtime-cache",
+     "tags": 2,
+     "bytes": 17120026588
+    },
+    {
+     "repo": "vllm-cache",
+     "tags": 6,
+     "bytes": 45869714195
+    },
+    {
+     "repo": "lmcache-cache",
+     "tags": 6,
+     "bytes": 33890712357
+    },
+    {
+     "repo": "triton-wheel-cache",
+     "tags": 2,
+     "bytes": 22960504404
+    },
+    {
+     "repo": "aiter-wheel-cache",
+     "tags": 6,
+     "bytes": 43313900080
+    },
+    {
+     "repo": "cupy-wheel-cache",
+     "tags": 6,
+     "bytes": 27851055871
+    },
+    {
+     "repo": "nixl-wheel-cache",
+     "tags": 6,
+     "bytes": 45279232198
+    },
+    {
+     "repo": "torchvision-wheel-cache",
+     "tags": 4,
+     "bytes": 10889230745
+    },
+    {
+     "repo": "atom-wheel-cache",
+     "tags": 4,
+     "bytes": 16340232584
+    },
+    {
+     "repo": "atom-vllm-cache",
+     "tags": 1,
+     "bytes": 32702105752
+    },
+    {
+     "repo": "mori-cache",
+     "tags": 4,
+     "bytes": 8384096327
+    },
+    {
+     "repo": "vllm-emu-cache",
+     "tags": 1,
+     "bytes": 2217717740
+    },
+    {
+     "repo": "vllm-emu-capture-cache",
+     "tags": 1,
+     "bytes": 3056564601
+    },
+    {
+     "repo": "vllm-cpu-cache",
+     "tags": 1,
+     "bytes": 2778747995
+    },
+    {
+     "repo": "lmcache-cpu-cache",
+     "tags": 1,
+     "bytes": 982114016
+    }
+   ]
+  },
+  {
+   "generated": "2026-11-30T20:04:15+00:00",
+   "images": [
+    {
+     "repo": "rocm-runtime",
+     "tag": "10.1.0-full-gfx1151",
+     "arch": "gfx1151",
+     "pushed": "2023-11-14T22:13:20Z",
+     "tags": 22,
+     "bytes": 1249061536,
+     "shared_bytes": 1249061536,
+     "own_bytes": 0
+    },
+    {
+     "repo": "base",
+     "tag": "10.1.0-full-3.14-gfx1151",
+     "arch": "gfx1151",
+     "pushed": "2023-11-14T22:13:20Z",
+     "tags": 22,
+     "bytes": 1490869650,
+     "shared_bytes": 1249061552,
+     "own_bytes": 241808098
+    },
+    {
+     "repo": "pytorch",
+     "tag": "2.15.0-10.2.0-full-gfx1151",
+     "arch": "gfx1151",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 23,
+     "bytes": 2510743152,
+     "shared_bytes": 1591142323,
+     "own_bytes": 919600829
+    },
+    {
+     "repo": "runtime",
+     "tag": "2.14.1-10.1.0-full",
+     "arch": "noarch",
+     "pushed": "2026-10-27T08:21:27-06:00",
+     "tags": 5,
+     "bytes": 9441216300,
+     "shared_bytes": 16,
+     "own_bytes": 9441216284
+    },
+    {
+     "repo": "vllm",
+     "tag": "v0.34.0-10.2.0-full-gfx1151",
+     "arch": "gfx1151",
+     "pushed": "2026-11-19T13:53:04-06:00",
+     "tags": 21,
+     "bytes": 3145969068,
+     "shared_bytes": 2510740152,
+     "own_bytes": 635228916
+    },
+    {
+     "repo": "lmcache",
+     "tag": "v0.5.8rc1-10.2.0-full-gfx1151",
+     "arch": "gfx1151",
+     "pushed": "2026-11-19T13:53:04-06:00",
+     "tags": 22,
+     "bytes": 2726408986,
+     "shared_bytes": 2510740152,
+     "own_bytes": 215668834
+    },
+    {
+     "repo": "mori",
+     "tag": "v1.2.3.post1-10.2.0-full-gfx1151",
+     "arch": "gfx1151",
+     "pushed": "2026-11-26T11:59:16-06:00",
+     "tags": 9,
+     "bytes": 1616433512,
+     "shared_bytes": 1591142339,
+     "own_bytes": 25291173
+    }
+   ],
+   "wheels": [
+    {
+     "repo": "pytorch-wheel",
+     "tag": "2.15.0-10.2.0-full-gfx1151",
+     "arch": "gfx1151",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 23,
+     "bytes": 453986943,
+     "shared_bytes": 0,
+     "own_bytes": 453986943
+    },
+    {
+     "repo": "triton-wheel",
+     "tag": "3.9.0-10.2.0-full",
+     "arch": "noarch",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 18,
+     "bytes": 452140593,
+     "shared_bytes": 0,
+     "own_bytes": 452140593
+    },
+    {
+     "repo": "aiter-wheel",
+     "tag": "2.15.0-10.2.0-full-gfx1151",
+     "arch": "gfx1151",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 23,
+     "bytes": 157004977,
+     "shared_bytes": 0,
+     "own_bytes": 157004977
+    },
+    {
+     "repo": "nixl-wheel",
+     "tag": "v1.5.2-10.2.0-full-gfx1151",
+     "arch": "gfx1151",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 22,
+     "bytes": 14398795,
+     "shared_bytes": 0,
+     "own_bytes": 14398795
+    },
+    {
+     "repo": "torchvision-wheel",
+     "tag": "v0.29.2-10.2.0-full-gfx1151",
+     "arch": "gfx1151",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 21,
+     "bytes": 1715328,
+     "shared_bytes": 0,
+     "own_bytes": 1715328
+    },
+    {
+     "repo": "atom-wheel",
+     "tag": "v0.1.10-10.2.0-full-gfx1151",
+     "arch": "gfx1151",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 25,
+     "bytes": 30045109,
+     "shared_bytes": 0,
+     "own_bytes": 30045109
+    },
+    {
+     "repo": "cupy-wheel",
+     "tag": "v14.2.0-10.2.0-full-gfx1151",
+     "arch": "gfx1151",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 21,
+     "bytes": 43359258,
+     "shared_bytes": 0,
+     "own_bytes": 43359258
+    },
+    {
+     "repo": "vllm-wheel",
+     "tag": "v0.34.0-10.2.0-full-gfx1151",
+     "arch": "gfx1151",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 27,
+     "bytes": 88603347,
+     "shared_bytes": 0,
+     "own_bytes": 88603347
+    },
+    {
+     "repo": "lmcache-wheel",
+     "tag": "v0.5.8-10.2.0-full-gfx1151",
+     "arch": "gfx1151",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 34,
+     "bytes": 10592548,
+     "shared_bytes": 0,
+     "own_bytes": 10592548
+    },
+    {
+     "repo": "mori-wheel",
+     "tag": "v1.2.5-10.2.0-full-gfx1151",
+     "arch": "gfx1151",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 18,
+     "bytes": 14161869,
+     "shared_bytes": 0,
+     "own_bytes": 14161869
+    }
+   ],
+   "caches": [
+    {
+     "repo": "rocm-runtime-cache",
+     "tags": 4,
+     "bytes": 44208051660
+    },
+    {
+     "repo": "base-cache",
+     "tags": 6,
+     "bytes": 25445328779
+    },
+    {
+     "repo": "pytorch-cache",
+     "tags": 6,
+     "bytes": 46308325889
+    },
+    {
+     "repo": "pytorch-src-cache",
+     "tags": 1,
+     "bytes": 4186339315
+    },
+    {
+     "repo": "runtime-cache",
+     "tags": 2,
+     "bytes": 17120026588
+    },
+    {
+     "repo": "vllm-cache",
+     "tags": 6,
+     "bytes": 45869714195
+    },
+    {
+     "repo": "lmcache-cache",
+     "tags": 6,
+     "bytes": 33890712357
+    },
+    {
+     "repo": "triton-wheel-cache",
+     "tags": 2,
+     "bytes": 22960504404
+    },
+    {
+     "repo": "aiter-wheel-cache",
+     "tags": 6,
+     "bytes": 43313900080
+    },
+    {
+     "repo": "cupy-wheel-cache",
+     "tags": 6,
+     "bytes": 27851055871
+    },
+    {
+     "repo": "nixl-wheel-cache",
+     "tags": 6,
+     "bytes": 45279232198
+    },
+    {
+     "repo": "torchvision-wheel-cache",
+     "tags": 4,
+     "bytes": 10889230745
+    },
+    {
+     "repo": "atom-wheel-cache",
+     "tags": 4,
+     "bytes": 16340232584
+    },
+    {
+     "repo": "atom-vllm-cache",
+     "tags": 1,
+     "bytes": 32702105752
+    },
+    {
+     "repo": "mori-cache",
+     "tags": 4,
+     "bytes": 8384096327
+    },
+    {
+     "repo": "vllm-emu-cache",
+     "tags": 1,
+     "bytes": 2217717740
+    },
+    {
+     "repo": "vllm-emu-capture-cache",
+     "tags": 1,
+     "bytes": 3056564601
+    },
+    {
+     "repo": "vllm-cpu-cache",
+     "tags": 1,
+     "bytes": 2778747995
+    },
+    {
+     "repo": "lmcache-cpu-cache",
+     "tags": 1,
+     "bytes": 982114016
+    }
+   ]
+  },
+  {
+   "generated": "2026-11-30T20:04:29+00:00",
+   "images": [
+    {
+     "repo": "rocm-runtime",
+     "tag": "10.1.0-full-gfx1250",
+     "arch": "gfx1250",
+     "pushed": "2023-11-14T22:13:20Z",
+     "tags": 22,
+     "bytes": 1370274615,
+     "shared_bytes": 1370274615,
+     "own_bytes": 0
+    },
+    {
+     "repo": "base",
+     "tag": "10.1.0-full-3.14-gfx1250",
+     "arch": "gfx1250",
+     "pushed": "2023-11-14T22:13:20Z",
+     "tags": 22,
+     "bytes": 1612070804,
+     "shared_bytes": 1612070804,
+     "own_bytes": 0
+    },
+    {
+     "repo": "pytorch",
+     "tag": "2.15.0-10.2.0-full-gfx1250",
+     "arch": "gfx1250",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 23,
+     "bytes": 2554561104,
+     "shared_bytes": 1733428708,
+     "own_bytes": 821132396
+    },
+    {
+     "repo": "runtime",
+     "tag": "2.14.1-10.1.0-full",
+     "arch": "noarch",
+     "pushed": "2026-10-27T08:21:27-06:00",
+     "tags": 5,
+     "bytes": 9441216300,
+     "shared_bytes": 16,
+     "own_bytes": 9441216284
+    },
+    {
+     "repo": "vllm",
+     "tag": "v0.33.0-10.1.0-full-gfx1250",
+     "arch": "gfx1250",
+     "pushed": "2026-11-10T12:19:13-06:00",
+     "tags": 21,
+     "bytes": 3063820022,
+     "shared_bytes": 2443713341,
+     "own_bytes": 620106681
+    },
+    {
+     "repo": "lmcache",
+     "tag": "v0.5.6-10.1.0-full-gfx1250",
+     "arch": "gfx1250",
+     "pushed": "2026-11-10T12:19:13-06:00",
+     "tags": 22,
+     "bytes": 2654349770,
+     "shared_bytes": 2443713341,
+     "own_bytes": 210636429
+    },
+    {
+     "repo": "mori",
+     "tag": "v1.2.3.post1-10.2.0-full-gfx1250",
+     "arch": "gfx1250",
+     "pushed": "2026-11-26T11:59:16-06:00",
+     "tags": 9,
+     "bytes": 1758719980,
+     "shared_bytes": 1733428724,
+     "own_bytes": 25291256
+    }
+   ],
+   "wheels": [
+    {
+     "repo": "pytorch-wheel",
+     "tag": "2.15.0-10.2.0-full-gfx1250",
+     "arch": "gfx1250",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 23,
+     "bytes": 355321501,
+     "shared_bytes": 0,
+     "own_bytes": 355321501
+    },
+    {
+     "repo": "triton-wheel",
+     "tag": "3.9.0-10.2.0-full",
+     "arch": "noarch",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 18,
+     "bytes": 452140593,
+     "shared_bytes": 0,
+     "own_bytes": 452140593
+    },
+    {
+     "repo": "aiter-wheel",
+     "tag": "2.15.0-10.2.0-full-gfx1250",
+     "arch": "gfx1250",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 23,
+     "bytes": 156949211,
+     "shared_bytes": 0,
+     "own_bytes": 156949211
+    },
+    {
+     "repo": "nixl-wheel",
+     "tag": "v1.5.2-10.2.0-full-gfx1250",
+     "arch": "gfx1250",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 22,
+     "bytes": 14399137,
+     "shared_bytes": 0,
+     "own_bytes": 14399137
+    },
+    {
+     "repo": "torchvision-wheel",
+     "tag": "v0.29.2-10.2.0-full-gfx1250",
+     "arch": "gfx1250",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 21,
+     "bytes": 1696183,
+     "shared_bytes": 0,
+     "own_bytes": 1696183
+    },
+    {
+     "repo": "atom-wheel",
+     "tag": "v0.1.10-10.2.0-full-gfx1250",
+     "arch": "gfx1250",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 25,
+     "bytes": 30042057,
+     "shared_bytes": 0,
+     "own_bytes": 30042057
+    },
+    {
+     "repo": "cupy-wheel",
+     "tag": "v14.2.0-10.2.0-full-gfx1250",
+     "arch": "gfx1250",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 21,
+     "bytes": 43571540,
+     "shared_bytes": 0,
+     "own_bytes": 43571540
+    },
+    {
+     "repo": "vllm-wheel",
+     "tag": "v0.34.0-10.2.0-full-gfx1250",
+     "arch": "gfx1250",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 27,
+     "bytes": 70311165,
+     "shared_bytes": 0,
+     "own_bytes": 70311165
+    },
+    {
+     "repo": "lmcache-wheel",
+     "tag": "v0.5.8-10.2.0-full-gfx1250",
+     "arch": "gfx1250",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 34,
+     "bytes": 10599135,
+     "shared_bytes": 0,
+     "own_bytes": 10599135
+    },
+    {
+     "repo": "mori-wheel",
+     "tag": "v1.2.5-10.2.0-full-gfx1250",
+     "arch": "gfx1250",
+     "pushed": "2026-11-27T13:51:39-06:00",
+     "tags": 18,
+     "bytes": 14156012,
+     "shared_bytes": 0,
+     "own_bytes": 14156012
+    }
+   ],
+   "caches": [
+    {
+     "repo": "rocm-runtime-cache",
+     "tags": 4,
+     "bytes": 44208051660
+    },
+    {
+     "repo": "base-cache",
+     "tags": 6,
+     "bytes": 25445328779
+    },
+    {
+     "repo": "pytorch-cache",
+     "tags": 6,
+     "bytes": 46308325889
+    },
+    {
+     "repo": "pytorch-src-cache",
+     "tags": 1,
+     "bytes": 4186339315
+    },
+    {
+     "repo": "runtime-cache",
+     "tags": 2,
+     "bytes": 17120026588
+    },
+    {
+     "repo": "vllm-cache",
+     "tags": 6,
+     "bytes": 45869714195
+    },
+    {
+     "repo": "lmcache-cache",
+     "tags": 6,
+     "bytes": 33890712357
+    },
+    {
+     "repo": "triton-wheel-cache",
+     "tags": 2,
+     "bytes": 22960504404
+    },
+    {
+     "repo": "aiter-wheel-cache",
+     "tags": 6,
+     "bytes": 43313900080
+    },
+    {
+     "repo": "cupy-wheel-cache",
+     "tags": 6,
+     "bytes": 27851055871
+    },
+    {
+     "repo": "nixl-wheel-cache",
+     "tags": 6,
+     "bytes": 45279232198
+    },
+    {
+     "repo": "torchvision-wheel-cache",
+     "tags": 4,
+     "bytes": 10889230745
+    },
+    {
+     "repo": "atom-wheel-cache",
+     "tags": 4,
+     "bytes": 16340232584
+    },
+    {
+     "repo": "atom-vllm-cache",
+     "tags": 1,
+     "bytes": 32702105752
+    },
+    {
+     "repo": "mori-cache",
+     "tags": 4,
+     "bytes": 8384096327
+    },
+    {
+     "repo": "vllm-emu-cache",
+     "tags": 1,
+     "bytes": 2217717740
+    },
+    {
+     "repo": "vllm-emu-capture-cache",
+     "tags": 1,
+     "bytes": 3056564601
+    },
+    {
+     "repo": "vllm-cpu-cache",
+     "tags": 1,
+     "bytes": 2778747995
+    },
+    {
+     "repo": "lmcache-cpu-cache",
+     "tags": 1,
+     "bytes": 982114016
+    }
+   ]
+  }
+ ]
+}
