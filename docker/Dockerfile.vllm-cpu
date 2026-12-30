@@ -255,24 +255,15 @@ COPY --from=builder /wheels-build.log /wheels-tag.txt /wheels-arch.txt \
 # vLLM's floor, by contrast, is load-bearing for the server that runs
 # here. Same reasoning as Dockerfile.vllm, reached from the other side.
 #
-# The requirements file is LMCache's own, patched at wheel-build time and
-# shipped beside the wheel; the sed lifts the ceilings and fails loudly
-# if there are none left to lift, so an LMCache that fixes this upstream
-# becomes an error here rather than a silent edit.
-#
-# CEILINGS, plural, and that is the whole trick. LMCache caps two:
-#
-#     opentelemetry-api                 >= 1.20.0, <= 1.40.0
-#     opentelemetry-exporter-prometheus >= 0.50b0, <= 0.61b0
-#
-# The second is the binding one. OpenTelemetry's exporters version as
-# 0.xxbN against the 1.xx core — 0.61b0 belongs to 1.40.0 — so capping
-# the exporter caps opentelemetry-sdk no matter what the api line says.
-# Lifting only the api line leaves the resolve legal and silently
-# DOWNGRADES the whole stack to 1.40 under a vLLM that asked for 1.45.1,
-# which `pip check` then reports against vllm rather than lmcache. Every
-# upper bound on an `opentelemetry-*` line goes, which also covers a
-# third if LMCache adds one.
+# LMCache v0.6.0 dropped those ceilings: its requirements now read
+# `opentelemetry-api >= 1.20.0` and `opentelemetry-exporter-prometheus
+# >= 0.50b0`, so the file is installed as shipped. Up to v0.5.9 this
+# step lifted every upper bound on an `opentelemetry-*` line. The
+# exporter's cap was the binding one, because OpenTelemetry's exporters
+# version as 0.xxbN against the 1.xx core and capping the exporter
+# caps opentelemetry-sdk too. Lifting only the api line downgraded the
+# whole stack under vLLM, and `pip check` blamed vllm. A cap coming
+# back is therefore an error here rather than a quiet downgrade.
 #
 # triton joins the constraints afterwards: it arrived by direct URL as
 # the +cpu build, and xgrammar's bare `triton` must not be answered
@@ -282,13 +273,8 @@ COPY --from=lmcachewheels /requirements/common.txt \
 
 RUN set -eu; \
     f=/opt/lmcache-requirements/common.txt; \
-    grep -qE '^opentelemetry-[a-z-]+ *>=.*<=' "$f" || { \
-        echo "no capped opentelemetry pin left in LMCache's requirements;" >&2; \
-        echo "upstream may have fixed this — drop the lift below:" >&2; \
-        grep -n opentelemetry "$f" >&2; exit 1; }; \
-    sed -i -E 's/^(opentelemetry-[a-z-]+ *>= *[0-9a-z.]+) *, *<= *[0-9a-z.]+$/\1/' "$f"; \
     ! grep -qE '^opentelemetry-[a-z-]+ *>=.*<=' "$f" || { \
-        echo "an opentelemetry cap survived the lift:" >&2; \
+        echo "LMCache caps opentelemetry again; vLLM needs a newer one:" >&2; \
         grep -n opentelemetry "$f" >&2; exit 1; }; \
     grep -n opentelemetry "$f"
 
@@ -307,9 +293,9 @@ RUN --mount=type=bind,from=builder,source=/wheels,target=/w/vllm \
     cat /etc/pip-constraints.txt
 
 # `pip check` still runs, and still fails the build on anything real.
-# The tolerated lines are the ceilings deliberately broken above: the
-# INSTALLED wheel's metadata still carries both, because only the
-# requirements file was patched and the wheel is the published artifact.
+# The tolerated lines are the otel ceilings an LMCache up to v0.5.9
+# carried in its wheel metadata, which the old requirements lift could
+# not reach. From v0.6.0 there are none and pip check passes outright.
 #
 # Matched on lmcache AND an opentelemetry name together, so a complaint
 # about any other distribution — notably vllm, which is what a
