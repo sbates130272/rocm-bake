@@ -507,12 +507,22 @@ avoid `snoc-gaming`.
   it `/reset_prefix_cache` is absent, vLLM answers the second request
   from VRAM, and LMCache is never asked — which reads as "stored but
   served none".
-- **A 16 GB card cannot fit the defaults.** vLLM's 0.90 utilisation
-  plus 4 GB of graph capture leaves nothing for the KV cache with
-  Qwen2.5-3B. Use `GPU_UTIL=0.70 VLLM_EXTRA_ARGS=--enforce-eager`.
-  About 4 GB is also missing from vLLM's view of free memory at startup
-  on both ROCm 10.1 and 10.2 — unexplained, and not from the LMCache
-  container, the runtime, imports or the IPC setting.
+- **The "missing 4 GB" was RCCL, and a 16 GB card now fits the
+  defaults.** vLLM creates seven RCCL communicators even on one GPU,
+  and RCCL 2.32.3 gives each a 512 MiB point-to-point proxy buffer at
+  init: 3.66 GiB gone before vLLM measures free memory. The compose
+  file sets `NCCL_MAX_P2P_NCHANNELS=1`, which takes free memory at
+  startup on snoc-think from 11.91 to 15.36 GiB and the KV cache from
+  1.69 to 5.13 GiB (measured 2026-12-30, vLLM v0.36.0). Run vLLM
+  outside compose and you lose it. Raise it for pipeline parallelism.
+  The old advice, `GPU_UTIL=0.70 VLLM_EXTRA_ARGS=--enforce-eager`, now
+  costs a third of the KV cache: with the extensible (VMM) KV cache,
+  vLLM sizes KV from what is free after warmup less a fixed 2 GiB ROCm
+  margin, so 0.90, 0.95 and 1.0 give the same cache and only a cap
+  below that point binds. Graph capture shows ~4 GiB to HIP, of which
+  3.6 GiB is HIP counting each small allocation as at least 2 MiB;
+  vLLM adds it back from sysfs `mem_info_vram_used`. snoc-strix is
+  unified memory and still wants an explicit cap.
 - **`KV_TIER` selects the L2 adapter**: `cpu` (L1 only), `file`
   (LMCache's own filesystem adapter), and `nixl-native`,
   `nixl-dynamic`, `nixl-store` (NIXL's POSIX plugin through each of

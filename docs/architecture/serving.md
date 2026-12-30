@@ -70,7 +70,8 @@ the build ones, and the Makefile reads `${NAME:-default}` out of it.
 | `L1_SIZE_GB` | `8` | LMCache's host-RAM tier |
 | `CHUNK_SIZE` | `256` | Tokens per cached chunk |
 | `MAX_MODEL_LEN` | `8192` | |
-| `GPU_UTIL` | `0.90` | |
+| `GPU_UTIL` | `0.90` | A cap, not the size: vLLM sizes the KV cache from free memory after warmup, so above about 0.90 it changes nothing on a 16 GB card |
+| `NCCL_MAX_P2P_NCHANNELS` | `1` | Stops RCCL spending 0.5 GiB per communicator on point-to-point buffers a single GPU never uses; raise it for pipeline parallelism |
 | `SERVE_MODEL` | `Qwen/Qwen2.5-3B-Instruct` | |
 | `VLLM_BIND` | `0.0.0.0` from the Makefile, `127.0.0.1` in compose | |
 
