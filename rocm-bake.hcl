@@ -362,7 +362,7 @@ variable "RUN_ID" {
 # of AITER_MAX_JOBS. Dockerfile.aiter still exports MAX_JOBS, which is
 # still honoured.
 variable "AITER_REF" {
-  default = "v0.1.33"
+  default = "v0.1.34"
 }
 
 # torchvision, built from source because PyPI publishes it only as a
@@ -392,7 +392,7 @@ variable "TORCHVISION_REF" {
 # that would catch a gross one. One floor is known, and is recorded
 # at AITER_REF.
 variable "ATOM_REF" {
-  default = "v0.1.12"
+  default = "v0.1.13"
 }
 
 # Which ATOM to build. Upstream by default; set it to a fork to build a
@@ -514,7 +514,7 @@ variable "UCX_REF" {
 # with the fix, but v0.34.1 proper never shipped; the line jumped to
 # v0.35.0.)
 variable "VLLM_REF" {
-  default = "v0.35.0"
+  default = "v0.36.0"
 }
 
 # ─── LLM-Emu — the arch-free lane ────────────────────────────────
@@ -595,7 +595,7 @@ variable "CUPY_REF" {
 # PEP 440 rather than semver; v1.2.4 and v1.2.5 are plain tags, so
 # versioncheck.py's comparison is unremarkable again.
 variable "MORI_REF" {
-  default = "v1.2.5"
+  default = "v1.2.6"
 }
 
 # The floor for serving at VLLM_REF=v0.34.0, and the first of its
@@ -640,7 +640,7 @@ variable "MORI_REF" {
 # deletes --rocm-host-event-wait (LMCache #6904 reverts it); this repo
 # never set it.
 variable "LMCACHE_REF" {
-  default = "v0.5.9"
+  default = "v0.6.0"
 }
 
 # vLLM builds vllm/vllm-rs during setup.py; this tracks the channel in
